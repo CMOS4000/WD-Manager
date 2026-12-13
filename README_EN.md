@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | English
 
-An open-source, transparent **single-file batch script (`.cmd`)** for Windows 11 / Windows 10 that thoroughly disables or restores Microsoft Defender antivirus services, drivers, and notifications—**while keeping Core Isolation and the Windows Security UI completely intact**.
+An open-source, transparent **single-file batch script (`.cmd`)** for Windows 11 / Windows 10 that thoroughly disables or restores Microsoft Defender antivirus services, drivers, and notifications—**without modifying or interfering with Core Isolation, other system security features, or your existing Windows Security UI state**.
 
 > [!NOTE]
 > Zero third-party binaries, zero external `.ps1` scripts, zero injected drivers or background daemons. Everything applied by `[1]` is cleanly reversible via `[2]`.
@@ -26,11 +26,11 @@ An open-source, transparent **single-file batch script (`.cmd`)** for Windows 11
 
 ## Key Features
 
-- **Targeted Antivirus Disablement Without Breaking Hardware Security**:
+- **Targeted Antivirus Disablement, Zero Interference Elsewhere**:
   - Disables `WinDefend`, `WdFilter`, `WdBoot`, `WdNisSvc`, `WdNisDrv`, `MDCoreSvc`, and `MpDefenderCoreService` (`Start = 4`).
   - Sets `IFEO` `Debugger` entries (resolved `%SystemRoot%\System32\taskkill.exe` path) for `MsMpEng.exe`, `MpDefenderCoreService.exe`, `NisSrv.exe`, `ConfigSecurityPolicy.exe`, and `MpCmdRun.exe` as a secondary safeguard.
   - Applies policies hidden inside *Virus & threat protection* (Real-Time/Behavior/IOAV/Script scanning, Dev Drive `DisableAsyncScanOnOpen`, scheduled scans, Cloud Protection, Sample Submission, Controlled Folder Access), disables Defender tasks, ETW logs (`Operational` / `WHC`) & Autologgers, and suppresses tray icon (`HideSystray = 1`) and warning popups.
-  - **Preserves** Core Isolation (VBS / Memory Integrity HVCI / Kernel-mode Hardware-enforced Stack Protection), LSA Protection, Firewall (`mpssvc`), and Windows Security framework (`wscsvc` / `SecurityHealthService`); **leaves untouched** SmartScreen and Smart App Control, which can be toggled and kept off manually in Settings.
+  - **Leaves untouched** Core Isolation (VBS / Memory Integrity HVCI / Kernel-mode Hardware-enforced Stack Protection), LSA Protection, Firewall (`mpssvc`), Windows Security framework (`wscsvc` / `SecurityHealthService`), as well as SmartScreen and Smart App Control (preserving their existing system state—neither enabling nor disabling them).
 - **Low False-Positive Profile & Full Transparency**:
   - Written in plain, readable batch code using standard system utilities (`reg.exe`, `bcdedit.exe`, `schtasks.exe`, `sc.exe`) with no obfuscation or process injection. In Normal Mode it simply guides you into Safe Mode before touching protected keys, so active Windows Defender rarely flags or quarantines it.
 - **Double-Click Ready & Controlled Flow**:
@@ -48,16 +48,16 @@ An open-source, transparent **single-file batch script (`.cmd`)** for Windows 11
 
 <img src="assets/disable-probe.jpg" alt="Disable Result Probe" width="760" />
 
-### 2. Windows Security Result (Antivirus Disabled + Core Isolation Intact)
+### 2. Windows Security Result (Antivirus Disabled + Core Isolation Untouched)
 
 <table>
   <tr>
     <td align="center"><b>Virus &amp; Threat Protection: Managed &amp; Disabled by Policy</b></td>
-    <td align="center"><b>Device Security &rarr; Core Isolation: Hardware Protections On</b></td>
+    <td align="center"><b>Device Security &rarr; Core Isolation: Untouched, Original State Preserved</b></td>
   </tr>
   <tr>
     <td><img src="assets/virus-threat-managed.png" alt="Virus and threat protection managed" /></td>
-    <td><img src="assets/core-isolation-intact.png" alt="Core isolation stays enabled" /></td>
+    <td><img src="assets/core-isolation-intact.png" alt="Core isolation untouched by script" /></td>
   </tr>
 </table>
 
@@ -113,7 +113,7 @@ Run `WD-Manager.cmd` and enter **`2`** + `Enter`. The script removes `Policies\W
 
 <img src="assets/protection-history-note.png" alt="Protection History notice" width="760" />
 
-- **Cause**: To preserve Device Security (Core Isolation) and Firewall UI, `wscsvc` and `SecurityHealthService` stay running. With no active third-party antivirus, `wscsvc` still lists *"Threat service has stopped. Restart now."* in Protection History and marks *Virus & threat protection* in Windows Settings.
+- **Cause**: To avoid breaking the Device Security (Core Isolation) and Firewall UI, this script does not stop or interfere with `wscsvc` and `SecurityHealthService`. With no active third-party antivirus, `wscsvc` still lists *"Threat service has stopped. Restart now."* in Protection History and marks *Virus & threat protection* in Windows Settings.
 - **Impact**: **No negative side effects**—`Start = 4` plus `IFEO` prevent Defender from re-starting (even clicking *Restart now* fails), it causes no continuous CPU usage, and desktop popups and the tray icon (`HideSystray = 1`, `DisableNotifications = 1`, `DisableEnhancedNotifications = 1`) are already suppressed.
 - **Trade-off**: Without using a binary injector to spoof a dummy third-party AV into `wscsvc`, stopping `wscsvc` is the only way to suppress this check—which breaks the Windows Security and Core Isolation UI.
 
