@@ -9,6 +9,21 @@
 
 ---
 
+## 界面预览
+
+<table>
+  <tr>
+    <td align="center"><b>中文主菜单</b></td>
+    <td align="center"><b>英文主菜单（按 [L] 即时切换）</b></td>
+  </tr>
+  <tr>
+    <td><img src="assets/menu-cn.jpg" alt="中文主菜单" /></td>
+    <td><img src="assets/menu-en.jpg" alt="英文主菜单" /></td>
+  </tr>
+</table>
+
+---
+
 ## 核心特性
 
 - **精准停用杀毒，不破坏系统硬件硬保护**：
@@ -28,11 +43,34 @@
 
 ---
 
+## 效果与探测示例
+
+### 1. 执行 `[1]` 关闭后的底层状态探测
+
+> 注：下图为底层核心服务已停用时，在正常启动模式下再次运行 `[1]` 进行直通同步的探测输出；首次在安全模式下执行 `[1]` 禁用后同样会输出此完整核对清单，并额外显示 `safeboot` 清除状态。
+
+<img src="assets/disable-probe.jpg" alt="关闭操作结果探测" width="760" />
+
+### 2. 安全中心实际效果对比（关闭杀毒 + 保留内核隔离）
+
+<table>
+  <tr>
+    <td align="center"><b>病毒和威胁防护：已由策略接管关闭</b></td>
+    <td align="center"><b>设备安全性 → 内核隔离：全部硬件保护保持开启</b></td>
+  </tr>
+  <tr>
+    <td><img src="assets/virus-threat-managed.png" alt="病毒和威胁防护由组织管理" /></td>
+    <td><img src="assets/core-isolation-intact.png" alt="内核隔离仍为开启" /></td>
+  </tr>
+</table>
+
+---
+
 ## 快速开始
 
 ### 下载方式
 
-1. 前往本仓库 [Releases](../../releases) 页面下载最新版的 `WD-Manager.cmd`（推荐，无需 Git 环境）；
+1. 前往本仓库 [Releases](https://github.com/CMOS4000/WD-Manager/releases) 页面下载最新版的 `WD-Manager.cmd`（推荐，无需 Git 环境）；
 2. 或者使用 Git 克隆（仓库已通过 `.gitattributes` 锁定 `.cmd` 文件的 `CRLF` 换行符）：
    ```bash
    git clone https://github.com/CMOS4000/WD-Manager.git
@@ -84,20 +122,20 @@
 
 ---
 
-## 常见问题（FAQ）
+## 已知局限与常见问题（FAQ）
+
+### 1. 保护历史记录中的“威胁服务已经停止。立即重启。”与设置红叉提示（无负面影响）
+
+<img src="assets/protection-history-note.png" alt="保护历史记录显示威胁服务已停止" width="760" />
+
+- **产生原因**：为了完整保留**设备安全性（内核隔离 / VBS / HVCI）**与防火墙界面，本脚本刻意保留了 Windows 安全中心服务（`wscsvc`）和 `SecurityHealthService` 正常运行。当系统中未运行第三方杀毒软件时，`wscsvc` 仍会在“保护历史记录”中列出“威胁服务已经停止。立即重启。”，并在“设置 → 隐私和安全性 → Windows 安全中心”对“病毒和威胁防护”标记 `需要执行操作`。
+- **实际影响**：**没有任何负面影响**——不会导致杀毒引擎在后台悄悄恢复（核心服务与驱动均为 `Start = 4` 且配有 `IFEO` `taskkill.exe` 兜底，即使点击按钮也无法拉起），也不会产生持续资源占用；同时脚本已隐藏任务栏托盘图标（`HideSystray = 1`）并关闭弹窗通知（`DisableNotifications = 1` / `DisableEnhancedNotifications = 1`），日常使用无弹窗打扰。
+- **为何不强行消掉**：在不采用二进制注入程序向 `wscsvc` 伪装“第三方已安装杀毒”的前提下，只有停掉 `wscsvc` 才能消除该检测——但停用 `wscsvc` 会导致安全中心和内核隔离设置页面无法正常打开，因此这是“纯净零注入脚本 + 保留内核隔离 UI”架构下最稳妥的取舍。
 
 <details>
-<summary>1. 为什么禁用后，Windows 设置里“病毒和威胁防护”会显示红叉（需要执行操作），或者保护历史记录里出现“威胁服务已经停止”？</summary>
+<summary>2. 为什么较新 Windows 11 更新后安全中心左侧出现了“新出现的风险”页面？</summary>
 
-这是 Windows 安全中心监控服务（`wscsvc`）的正常行为。为了完整保留**设备安全性（内核隔离 / VBS / HVCI）**与防火墙管理界面，脚本没有停掉 `wscsvc` 和 `SecurityHealthService`。当 `wscsvc` 在运行但底层没有活跃的杀毒引擎时，安全中心内部状态页会如实显示无威胁服务运行（这不会重新拉起 Defender，也不影响日常桌面弹出提醒，因脚本已隐藏托盘图标并开启 `DisableNotifications` / `DisableEnhancedNotifications`）。
-
-</details>
-
-<details>
-<summary>2. 为什么安全中心“病毒和威胁防护”只显示“你的‘病毒和威胁防护’由你的组织管理”，或者更新后多了“新出现的风险”页面？</summary>
-
-- 显示“由你的组织管理”说明组策略总开关 `DisableAntiSpyware = 1` 已正常接管并隐藏原生杀毒控件，属于预期效果。
-- 部分较新版本 Windows 11 的 `Microsoft.SecHealthUI` 更新会在侧边栏新增“新出现的风险（Emerging risks）”占位页面，属于安全中心前端更新特性，与脚本屏蔽状态无关。
+这是微软随新版 `Microsoft.SecHealthUI` 推送的功能模块（Emerging risks），与本脚本无冲突。因为杀毒引擎与相关遥测已禁用，该页面仅显示“风险信息不可用”占位信息，不影响系统使用。
 
 </details>
 

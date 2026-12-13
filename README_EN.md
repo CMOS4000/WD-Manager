@@ -9,6 +9,21 @@ A clean, transparent **single-file batch script (`.cmd`)** for Windows 11 / Wind
 
 ---
 
+## Interface Preview
+
+<table>
+  <tr>
+    <td align="center"><b>Chinese Main Menu (Default)</b></td>
+    <td align="center"><b>English Main Menu (Press [L] to Toggle)</b></td>
+  </tr>
+  <tr>
+    <td><img src="assets/menu-cn.jpg" alt="Chinese Main Menu" /></td>
+    <td><img src="assets/menu-en.jpg" alt="English Main Menu" /></td>
+  </tr>
+</table>
+
+---
+
 ## Key Features
 
 - **Targeted Antivirus Shutdown Without Breaking Hardware Security**:
@@ -28,11 +43,34 @@ A clean, transparent **single-file batch script (`.cmd`)** for Windows 11 / Wind
 
 ---
 
+## Probe Output & Effect Comparison
+
+### 1. Verification Probe After `[1]` Disable
+
+> Note: The screenshot below shows running `[1]` in Normal Mode once core services/drivers are already disabled (direct policy sync mode). Running `[1]` in Minimal Safe Mode produces the same full checklist plus `safeboot` removal status.
+
+<img src="assets/disable-probe.jpg" alt="Disable Result Probe" width="760" />
+
+### 2. Windows Security Result (Antivirus Disabled + Core Isolation Intact)
+
+<table>
+  <tr>
+    <td align="center"><b>Virus &amp; Threat Protection: Managed by Policy</b></td>
+    <td align="center"><b>Device Security &rarr; Core Isolation: All On</b></td>
+  </tr>
+  <tr>
+    <td><img src="assets/virus-threat-managed.png" alt="Virus and threat protection managed" /></td>
+    <td><img src="assets/core-isolation-intact.png" alt="Core isolation stays enabled" /></td>
+  </tr>
+</table>
+
+---
+
 ## Quick Start
 
 ### Download
 
-1. Download the standalone `WD-Manager.cmd` from the [Releases](../../releases) page (recommended);
+1. Download the standalone `WD-Manager.cmd` from the [Releases](https://github.com/CMOS4000/WD-Manager/releases) page (recommended);
 2. Or clone via Git (`.gitattributes` enforces `CRLF` line endings on `.cmd` files):
    ```bash
    git clone https://github.com/CMOS4000/WD-Manager.git
@@ -84,14 +122,15 @@ A clean, transparent **single-file batch script (`.cmd`)** for Windows 11 / Wind
 
 ---
 
-## FAQ
+## Known Limitations & FAQ
 
-<details>
-<summary>1. Why do Windows Settings ("Actions needed") or Protection History ("Threat service has stopped") still show status alerts?</summary>
+### 1. Protection History ("Threat service has stopped") & Settings Alert (Harmless)
 
-This is expected behavior from Windows Security Center (`wscsvc`). To preserve Core Isolation / Device Security and Firewall UI, `wscsvc` and `SecurityHealthService` stay running. When `wscsvc` detects no active AV engine running, Settings and Protection History report the stopped status, while desktop toast popups and the system tray icon remain silenced.
+<img src="assets/protection-history-note.png" alt="Protection History notice" width="760" />
 
-</details>
+- **Why it appears**: To keep **Device Security (Core Isolation / VBS / HVCI)** and Firewall UI functional, Windows Security Center (`wscsvc`) and `SecurityHealthService` remain running. When no third-party antivirus is active, `wscsvc` still lists *"Threat service has stopped. Restart now."* inside Protection History and marks *Virus & threat protection* in Windows Settings.
+- **Real-world impact**: **No negative side effects**—Defender cannot secretly re-start itself (`Start = 4` + `IFEO` `taskkill.exe`), it causes no continuous background CPU usage, and both the taskbar tray icon (`HideSystray = 1`) and toast popups (`DisableNotifications = 1` / `DisableEnhancedNotifications = 1`) are already suppressed.
+- **Design trade-off**: Without using a binary injector to spoof a dummy third-party AV into `wscsvc`, the only way to suppress this status check is stopping `wscsvc`, which breaks the Windows Security and Core Isolation UI. Keeping `wscsvc` intact is an intentional choice for a clean, dependency-free script.
 
 <details>
 <summary>2. Does it support running in WinRE offline recovery command prompt?</summary>
