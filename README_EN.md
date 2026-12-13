@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | English
 
-An open-source, transparent **single-file batch script (`.cmd`)** for Windows 11 / Windows 10 that thoroughly disables or restores Microsoft Defender antivirus services, drivers, and notifications—**without modifying or interfering with Core Isolation, other system security features, or your existing Windows Security UI state**.
+An open-source, transparent **single-file batch script (`.cmd`)** for Windows 11 / Windows 10 that thoroughly disables or restores Microsoft Defender antivirus services, drivers, and notifications without breaking the Windows Security UI.
 
 > [!NOTE]
 > Zero third-party binaries, zero external `.ps1` scripts, zero injected drivers or background daemons. Everything applied by `[1]` is cleanly reversible via `[2]`.
@@ -30,7 +30,7 @@ An open-source, transparent **single-file batch script (`.cmd`)** for Windows 11
   - Disables `WinDefend`, `WdFilter`, `WdBoot`, `WdNisSvc`, `WdNisDrv`, `MDCoreSvc`, and `MpDefenderCoreService` (`Start = 4`).
   - Sets `IFEO` `Debugger` entries (resolved `%SystemRoot%\System32\taskkill.exe` path) for `MsMpEng.exe`, `MpDefenderCoreService.exe`, `NisSrv.exe`, `ConfigSecurityPolicy.exe`, and `MpCmdRun.exe` as a secondary safeguard.
   - Applies policies hidden inside *Virus & threat protection* (Real-Time/Behavior/IOAV/Script scanning, Dev Drive `DisableAsyncScanOnOpen`, scheduled scans, Cloud Protection, Sample Submission, Controlled Folder Access), disables Defender tasks, ETW logs (`Operational` / `WHC`) & Autologgers, and suppresses tray icon (`HideSystray = 1`) and warning popups.
-  - **Leaves untouched** Core Isolation (VBS / Memory Integrity HVCI / Kernel-mode Hardware-enforced Stack Protection), LSA Protection, Firewall (`mpssvc`), Windows Security framework (`wscsvc` / `SecurityHealthService`), as well as SmartScreen and Smart App Control (preserving their existing system state—neither enabling nor disabling them).
+  - **Leaves untouched** Core Isolation (VBS / Memory Integrity HVCI / Kernel-mode Hardware-enforced Stack Protection), LSA Protection, Firewall (`mpssvc`), Windows Security services (`wscsvc` / `SecurityHealthService`), as well as SmartScreen and Smart App Control.
 - **Low False-Positive Profile & Full Transparency**:
   - Written in plain, readable batch code using standard system utilities (`reg.exe`, `bcdedit.exe`, `schtasks.exe`, `sc.exe`) with no obfuscation or process injection. In Normal Mode it simply guides you into Safe Mode before touching protected keys, so active Windows Defender rarely flags or quarantines it.
 - **Double-Click Ready & Controlled Flow**:
@@ -53,7 +53,7 @@ An open-source, transparent **single-file batch script (`.cmd`)** for Windows 11
 <table>
   <tr>
     <td align="center"><b>Virus &amp; Threat Protection: Managed &amp; Disabled by Policy</b></td>
-    <td align="center"><b>Device Security &rarr; Core Isolation: Untouched, Original State Preserved</b></td>
+    <td align="center"><b>Device Security &rarr; Core Isolation: Untouched</b></td>
   </tr>
   <tr>
     <td><img src="assets/virus-threat-managed.png" alt="Virus and threat protection managed" /></td>

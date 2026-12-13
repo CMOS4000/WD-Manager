@@ -2,7 +2,7 @@
 
 简体中文 | [English](README_EN.md)
 
-一款开源、透明的 Windows 11 / Windows 10 **单文件纯批处理脚本（`.cmd`）**，用于在**不破坏、不干预内核隔离等系统安全特性及安全中心原有状态**的前提下，彻底禁用或一键恢复 Microsoft Defender 杀毒服务、驱动及弹窗通知。
+一款开源、透明的 Windows 11 / Windows 10 **单文件纯批处理脚本（`.cmd`）**，用于彻底禁用或一键恢复 Microsoft Defender 杀毒服务、驱动及弹窗通知，同时不影响 Windows 安全中心界面的正常打开。
 
 > [!NOTE]
 > 零第三方二进制、零外置 `.ps1` 脚本、零注入驱动或常驻后台进程，所有修改均可通过选项 `[2]` 完整可逆恢复。
@@ -30,7 +30,7 @@
   - 禁用 `WinDefend`、`WdFilter`、`WdBoot`、`WdNisSvc`、`WdNisDrv`、`MDCoreSvc`、`MpDefenderCoreService`（`Start = 4`）。
   - 为 `MsMpEng.exe`、`MpDefenderCoreService.exe`、`NisSrv.exe`、`ConfigSecurityPolicy.exe`、`MpCmdRun.exe` 配置 `IFEO` 调试器劫持（`%SystemRoot%\System32\taskkill.exe` 展开路径）作为第二道防线。
   - 写入隐藏于“病毒和威胁防护”内的策略（实时/行为/IOAV/脚本扫描、开发人员驱动器保护 `DisableAsyncScanOnOpen`、定时扫描、云保护、样本提交、受控文件夹访问），并停用 Defender 计划任务、ETW 日志（`Operational` / `WHC`）与 Autologger，同时隐藏托盘图标（`HideSystray = 1`）并关闭警告弹窗。
-  - **不修改、不干预** 内核隔离（VBS / 内存完整性 HVCI / 内核模式硬件强制堆栈保护）、LSA 保护、防火墙（`mpssvc`）、安全中心框架（`wscsvc` / `SecurityHealthService`），以及可在设置中手动持久关闭的 SmartScreen 与智能应用控制（均保持系统原有状态，不代开也不代关）。
+  - **不干预** 内核隔离（VBS / 内存完整性 HVCI / 内核模式硬件强制堆栈保护）、LSA 保护、防火墙（`mpssvc`）、安全中心服务（`wscsvc` / `SecurityHealthService`），以及可在设置中手动开关的 SmartScreen 与智能应用控制。
 - **低误报、高透明**：
   - 纯明文批处理结合系统原生工具（`reg.exe`、`bcdedit.exe`、`schtasks.exe`、`sc.exe`），无混淆与进程注入；正常模式下仅引导进安全模式再改核心项，实测基本不会被运行中的 Defender 误判隔离或拦截。
 - **双击即用 & 流程可控**：
@@ -53,7 +53,7 @@
 <table>
   <tr>
     <td align="center"><b>病毒和威胁防护：已由策略接管禁用</b></td>
-    <td align="center"><b>设备安全性 → 内核隔离：未受干扰，保持系统原有状态</b></td>
+    <td align="center"><b>设备安全性 → 内核隔离：未受影响</b></td>
   </tr>
   <tr>
     <td><img src="assets/virus-threat-managed.png" alt="病毒和威胁防护由组织管理" /></td>
