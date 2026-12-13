@@ -117,19 +117,13 @@ Run `WD-Manager.cmd` and enter **`2`** + `Enter`. The script removes `Policies\W
 - **Impact**: **No negative side effects**—`Start = 4` plus `IFEO` prevent Defender from re-starting (even clicking *Restart now* fails), it causes no continuous CPU usage, and desktop popups and the tray icon (`HideSystray = 1`, `DisableNotifications = 1`, `DisableEnhancedNotifications = 1`) are already suppressed.
 - **Trade-off**: Without using a binary injector to spoof a dummy third-party AV into `wscsvc`, stopping `wscsvc` is the only way to suppress this check—which breaks the Windows Security and Core Isolation UI.
 
-<details>
-<summary>2. Why did an "Emerging risks" section appear in Windows Security after an update?</summary>
+### 2. Why did an "Emerging risks" section appear in Windows Security after an update?
 
 This is a built-in UI panel added in newer `Microsoft.SecHealthUI` updates and does not conflict with this script. Because Defender and its telemetry are disabled, it simply displays *"Risk information not available"* and can be safely ignored.
 
-</details>
-
-<details>
-<summary>3. Does it support running inside WinRE offline recovery command prompt?</summary>
+### 3. Does it support running inside WinRE offline recovery command prompt?
 
 No. The script passes `{current}` to `bcdedit` (which points to the temporary RAM-disk recovery OS in WinRE). Run it from a booted Normal or Safe Mode desktop.
-
-</details>
 
 ---
 

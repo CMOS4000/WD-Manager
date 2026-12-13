@@ -117,19 +117,13 @@ git clone https://github.com/CMOS4000/WD-Manager.git
 - **影响**：**无任何负面影响**——核心服务（`Start = 4`）与 `IFEO` 兜底会阻止杀毒在后台拉起（即使点击“立即重新启动”也无效），无持续资源占用，且桌面弹窗与托盘图标（`HideSystray = 1`、`DisableNotifications = 1`、`DisableEnhancedNotifications = 1`）均已屏蔽。
 - **取舍说明**：若不使用二进制注入向 `wscsvc` 伪装第三方杀毒，唯一消除方式是停用 `wscsvc`，但这会导致安全中心与内核隔离页面无法打开。
 
-<details>
-<summary>2. 为什么较新 Windows 11 更新后安全中心左侧出现了“新出现的风险”页面？</summary>
+### 2. 为什么较新 Windows 11 更新后安全中心左侧出现了“新出现的风险”页面？
 
 这是微软新版 `Microsoft.SecHealthUI` 新增的内置模块（Emerging risks），与本脚本无冲突；因杀毒与遥测已关闭，该页仅显示“风险信息不可用”占位提示，可忽略。
 
-</details>
-
-<details>
-<summary>3. 支持在 WinRE 离线恢复命令行中运行吗？</summary>
+### 3. 支持在 WinRE 离线恢复命令行中运行吗？
 
 不支持。脚本内的 `bcdedit` 使用 `{current}` 标识符（在 WinRE 中指向临时恢复 RAM 盘），请在已启动的正常桌面或安全模式桌面下运行。
-
-</details>
 
 ---
 
