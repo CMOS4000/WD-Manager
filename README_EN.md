@@ -40,6 +40,8 @@ A clean, transparent **single-file batch script (`.cmd`)** for Windows 11 / Wind
   - Probes and displays exact status for services, drivers, IFEO entries, policies, scheduled tasks, and BCD `safeboot` after each action; always requires typing `Y` + `Enter` before rebooting.
 - **Bilingual UI (`CN` / `EN`)**:
   - Starts in Simplified Chinese (`CP936`) while saving and restoring the caller terminal's active codepage on exit. Press `[L]` anytime to switch between **中文** and **English**.
+- **Plaintext & Rarely Flagged by Active Windows Defender**:
+  - Written as clean, readable batch code using standard Windows utilities (`reg.exe`, `bcdedit.exe`, `schtasks.exe`, `sc.exe`) with no obfuscated payloads, binary loaders, or process-injection tricks. Because Normal Mode simply prepares Safe Mode rather than attacking a running `MsMpEng.exe` process directly, it is generally not flagged or quarantined as malware while Defender is still active.
 
 ---
 
