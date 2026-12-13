@@ -2,10 +2,10 @@
 
 [简体中文](README.md) | English
 
-A clean, transparent **single-file batch script (`.cmd`)** for Windows 11 / Windows 10 that thoroughly disables or restores Microsoft Defender antivirus services, filter drivers, background scans, and notifications—**while keeping Core Isolation (VBS / HVCI / Kernel-mode Hardware-enforced Stack Protection) and the Windows Security UI intact**.
+An open-source, transparent **single-file batch script (`.cmd`)** for Windows 11 / Windows 10 that thoroughly disables or restores Microsoft Defender antivirus services, drivers, and notifications—**while keeping Core Isolation and the Windows Security UI completely intact**.
 
 > [!NOTE]
-> Zero third-party binaries, zero external `.ps1` payloads, zero kernel drivers or persistent injectors. Everything applied by `[1]` is cleanly reversible via `[2]`.
+> Zero third-party binaries, zero external `.ps1` scripts, zero injected drivers or background daemons. Everything applied by `[1]` is cleanly reversible via `[2]`.
 
 ---
 
@@ -26,22 +26,17 @@ A clean, transparent **single-file batch script (`.cmd`)** for Windows 11 / Wind
 
 ## Key Features
 
-- **Targeted Antivirus Shutdown Without Breaking Hardware Security**:
+- **Targeted Antivirus Disablement Without Breaking Hardware Security**:
   - Disables `WinDefend`, `WdFilter`, `WdBoot`, `WdNisSvc`, `WdNisDrv`, `MDCoreSvc`, and `MpDefenderCoreService` (`Start = 4`).
-  - Sets `IFEO` `Debugger` entries (`%SystemRoot%\System32\taskkill.exe` expanded to its literal path) for `MsMpEng.exe`, `MpDefenderCoreService.exe`, `NisSrv.exe`, `ConfigSecurityPolicy.exe`, and `MpCmdRun.exe`.
-  - Applies policies hidden when the Defender UI is locked: Real-Time Monitoring, Behavior Monitoring, IOAV, Script Scanning, Dev Drive async scan (`DisableAsyncScanOnOpen`), scheduled/heuristic scans, Cloud Protection, Automatic Sample Submission, and Controlled Folder Access.
-  - Disables Defender scheduled tasks, ETW logging channels (`Operational` / `WHC`) & Autologgers, warning popups, and hides the Security Center system tray icon (`HideSystray = 1`).
-- **Leaves Core Isolation & Manually Toggleable Features Untouched**:
-  - **Preserves** VBS, Memory Integrity (HVCI), Kernel-mode Hardware-enforced Stack Protection, LSA Protection, Windows Firewall (`mpssvc`), and the Windows Security framework (`wscsvc` / `SecurityHealthService`).
-  - **Does not touch** features you can toggle manually and keep off in Windows Security (such as SmartScreen or Smart App Control).
-- **Double-Click Friendly & Safe Mode Ready**:
-  - Auto-elevates via UAC using `HKU\S-1-5-19` (works reliably in Safe Mode Minimal without relying on `LanmanServer`).
-  - Guides you smoothly from Normal Mode -> Minimal Safe Mode -> auto-clearing `safeboot` -> Normal Mode, or syncs policies directly in Normal Mode if core services are already `Start = 4` and `STOPPED`.
-  - Probes and displays exact status for services, drivers, IFEO entries, policies, scheduled tasks, and BCD `safeboot` after each action; always requires typing `Y` + `Enter` before rebooting.
-- **Bilingual UI (`CN` / `EN`)**:
-  - Starts in Simplified Chinese (`CP936`) while saving and restoring the caller terminal's active codepage on exit. Press `[L]` anytime to switch between **中文** and **English**.
-- **Plaintext & Rarely Flagged by Active Windows Defender**:
-  - Written as clean, readable batch code using standard Windows utilities (`reg.exe`, `bcdedit.exe`, `schtasks.exe`, `sc.exe`) with no obfuscated payloads, binary loaders, or process-injection tricks. Because Normal Mode simply prepares Safe Mode rather than attacking a running `MsMpEng.exe` process directly, it is generally not flagged or quarantined as malware while Defender is still active.
+  - Sets `IFEO` `Debugger` entries (resolved `%SystemRoot%\System32\taskkill.exe` path) for `MsMpEng.exe`, `MpDefenderCoreService.exe`, `NisSrv.exe`, `ConfigSecurityPolicy.exe`, and `MpCmdRun.exe` as a secondary safeguard.
+  - Applies policies hidden inside *Virus & threat protection* (Real-Time/Behavior/IOAV/Script scanning, Dev Drive `DisableAsyncScanOnOpen`, scheduled scans, Cloud Protection, Sample Submission, Controlled Folder Access), disables Defender tasks, ETW logs (`Operational` / `WHC`) & Autologgers, and suppresses tray icon (`HideSystray = 1`) and warning popups.
+  - **Preserves** Core Isolation (VBS / Memory Integrity HVCI / Kernel-mode Hardware-enforced Stack Protection), LSA Protection, Firewall (`mpssvc`), and Windows Security framework (`wscsvc` / `SecurityHealthService`); **leaves untouched** SmartScreen and Smart App Control, which can be toggled and kept off manually in Settings.
+- **Low False-Positive Profile & Full Transparency**:
+  - Written in plain, readable batch code using standard system utilities (`reg.exe`, `bcdedit.exe`, `schtasks.exe`, `sc.exe`) with no obfuscation or process injection. In Normal Mode it simply guides you into Safe Mode before touching protected keys, so active Windows Defender rarely flags or quarantines it.
+- **Double-Click Ready & Controlled Flow**:
+  - Checks admin rights via `HKU\S-1-5-19` (Safe Mode compatible) with auto-UAC elevation; probes and prints services, IFEO, policies, scheduled tasks, and `safeboot` status after each action, requiring `Y` + `Enter` before any reboot.
+- **Bilingual UI & Codepage Safety**:
+  - Starts in Simplified Chinese (`CP936`), automatically saves and restores the caller terminal's codepage on exit, and toggles instantly between **中文 / English** via `[L]`.
 
 ---
 
@@ -49,7 +44,7 @@ A clean, transparent **single-file batch script (`.cmd`)** for Windows 11 / Wind
 
 ### 1. Verification Probe After `[1]` Disable
 
-> Note: The screenshot below shows running `[1]` in Normal Mode once core services/drivers are already disabled (direct policy sync mode). Running `[1]` in Minimal Safe Mode produces the same full checklist plus `safeboot` removal status.
+> Note: The screenshot below shows running `[1]` in Normal Mode when core services/drivers are already disabled (direct policy sync). Running `[1]` in Minimal Safe Mode prints the same full checklist plus `safeboot` removal status.
 
 <img src="assets/disable-probe.jpg" alt="Disable Result Probe" width="760" />
 
@@ -57,8 +52,8 @@ A clean, transparent **single-file batch script (`.cmd`)** for Windows 11 / Wind
 
 <table>
   <tr>
-    <td align="center"><b>Virus &amp; Threat Protection: Managed by Policy</b></td>
-    <td align="center"><b>Device Security &rarr; Core Isolation: All On</b></td>
+    <td align="center"><b>Virus &amp; Threat Protection: Managed &amp; Disabled by Policy</b></td>
+    <td align="center"><b>Device Security &rarr; Core Isolation: Hardware Protections On</b></td>
   </tr>
   <tr>
     <td><img src="assets/virus-threat-managed.png" alt="Virus and threat protection managed" /></td>
@@ -70,44 +65,32 @@ A clean, transparent **single-file batch script (`.cmd`)** for Windows 11 / Wind
 
 ## Quick Start
 
-### Download
+### 1. Download
 
-1. Download the standalone `WD-Manager.cmd` from the [Releases](https://github.com/CMOS4000/WD-Manager/releases) page (recommended);
-2. Or clone via Git (`.gitattributes` enforces `CRLF` line endings on `.cmd` files):
-   ```bash
-   git clone https://github.com/CMOS4000/WD-Manager.git
-   ```
+Download `WD-Manager.cmd` from [Releases](https://github.com/CMOS4000/WD-Manager/releases) (recommended), or clone via Git (`.gitattributes` locks `.cmd` files to `CRLF`):
+
+```bash
+git clone https://github.com/CMOS4000/WD-Manager.git
+```
 
 > [!WARNING]
-> If copying manually from the browser, save as **GBK (CP936)** with **CRLF (`\r\n`)** line endings. Downloading `WD-Manager.cmd` directly from Releases or cloning via Git avoids encoding/line-ending issues.
+> If saving copied source manually from the web, use **GBK (CP936)** encoding and **CRLF (`\r\n`)** line endings to avoid display corruption or batch parse errors.
 
----
+### 2. Disable Windows Defender
 
-## Usage
-
-### Disable Windows Defender
-
-1. In **Normal Mode**, double-click `WD-Manager.cmd` and accept the UAC elevation prompt.
-2. Enter **`1`** and press `Enter`.
-3. When core Defender services/drivers are active, the script prompts to reboot into **Minimal Safe Mode** (and disables Defender scheduled tasks in advance):
-   - Type **`Y`** and press `Enter` to arm `safeboot minimal` and reboot.
-4. Once on the **Safe Mode desktop**, run `WD-Manager.cmd` again and enter **`1`**:
-   - The script writes all disable policies, sets core services/drivers to `Start = 4`, applies IFEO rules, disables ETW logs, hides tray/notifications, and clears the `safeboot` flag.
-   - Review the probe summary, then enter **`Y`** + `Enter` to reboot back to Normal Mode.
+1. On your **normal desktop**, double-click `WD-Manager.cmd`, accept UAC elevation, enter **`1`**, and press `Enter`.
+2. If core services/drivers are still active, confirm your password and BitLocker key notice, then enter **`Y`** + `Enter` to arm Minimal Safe Mode, pre-disable Defender tasks, and reboot.
+3. On the **Safe Mode desktop**, run `WD-Manager.cmd` again and enter **`1`** + `Enter` to disable core components, apply all policies, and clear `safeboot`; verify the probe summary, then enter **`Y`** + `Enter` to return to Normal Mode.
 
 > [!IMPORTANT]
-> Before entering **Minimal Safe Mode**:
-> 1. Windows may require your **account password** instead of a PIN to sign in;
-> 2. If **BitLocker** is enabled on your OS drive, ensure you have your recovery key backed up.
+> Before entering Minimal Safe Mode, ensure you know your **account password** (not just PIN) and have your **BitLocker recovery key** backed up if drive encryption is enabled.
 
-### Restore Windows Defender
+### 3. Restore Windows Defender
 
-1. Run `WD-Manager.cmd` and enter **`2`**.
-2. The script removes `Policies\Windows Defender`, restores service/driver `Start` types, deletes IFEO `Debugger` entries, re-enables ETW logs, tray icon, notifications, and scheduled tasks (when `Schedule` is running).
-3. Review the probe summary and enter **`Y`** + `Enter` to reboot.
+Run `WD-Manager.cmd` and enter **`2`** + `Enter`. The script removes `Policies\Windows Defender`, restores service/driver `Start` values, cleans IFEO/ETW/notification/tray settings, and re-enables scheduled tasks when `Schedule` is running; enter **`Y`** + `Enter` to reboot.
 
 > [!TIP]
-> If you run `[2]` while still in Safe Mode, the Task Scheduler service (`Schedule`) is inactive so scheduled tasks are skipped cleanly. Run `[2]` once more in Normal Mode to re-enable the Defender scheduled tasks.
+> If you run `[2]` while still in Safe Mode, Task Scheduler (`Schedule`) is inactive so task re-enablement is skipped; run `[2]` once more in Normal Mode to finish re-enabling the scheduled tasks.
 
 ---
 
@@ -115,29 +98,36 @@ A clean, transparent **single-file batch script (`.cmd`)** for Windows 11 / Wind
 
 | Option | Action |
 | --- | --- |
-| `[1]` | Disable Windows Defender (guides to Safe Mode if core services are active; syncs directly if already disabled) |
-| `[2]` | Restore Windows Defender services, drivers, tasks, ETW logs, tray icon, and notifications |
-| `[A]` | Arm Minimal Safe Mode (`safeboot minimal`) and reboot |
-| `[R]` | Remove `safeboot` flag from BCD and reboot to Normal Mode |
+| `[1]` | Disable WD services (guides to Safe Mode if core services are active; syncs directly if already disabled) |
+| `[2]` | Restore WD services, drivers, scheduled tasks, ETW logs, tray icon, and notifications |
+| `[A]` | Set next boot to Minimal Safe Mode and reboot |
+| `[R]` | Clear BCD `safeboot` entry and reboot to Normal Mode |
 | `[L]` | Toggle UI language instantly (`English` / `中文`) |
-| `[0]` | Exit and restore original console codepage |
+| `[0]` | Exit and restore original terminal codepage |
 
 ---
 
 ## Known Limitations & FAQ
 
-### 1. Protection History ("Threat service has stopped") & Settings Alert (Harmless)
+### 1. Protection History ("Threat service has stopped. Restart now.") & Settings Alert (No Negative Impact)
 
 <img src="assets/protection-history-note.png" alt="Protection History notice" width="760" />
 
-- **Why it appears**: To keep **Device Security (Core Isolation / VBS / HVCI)** and Firewall UI functional, Windows Security Center (`wscsvc`) and `SecurityHealthService` remain running. When no third-party antivirus is active, `wscsvc` still lists *"Threat service has stopped. Restart now."* inside Protection History and marks *Virus & threat protection* in Windows Settings.
-- **Real-world impact**: **No negative side effects**—Defender cannot secretly re-start itself (`Start = 4` + `IFEO` `taskkill.exe`), it causes no continuous background CPU usage, and both the taskbar tray icon (`HideSystray = 1`) and toast popups (`DisableNotifications = 1` / `DisableEnhancedNotifications = 1`) are already suppressed.
-- **Design trade-off**: Without using a binary injector to spoof a dummy third-party AV into `wscsvc`, the only way to suppress this status check is stopping `wscsvc`, which breaks the Windows Security and Core Isolation UI. Keeping `wscsvc` intact is an intentional choice for a clean, dependency-free script.
+- **Cause**: To preserve Device Security (Core Isolation) and Firewall UI, `wscsvc` and `SecurityHealthService` stay running. With no active third-party antivirus, `wscsvc` still lists *"Threat service has stopped. Restart now."* in Protection History and marks *Virus & threat protection* in Windows Settings.
+- **Impact**: **No negative side effects**—`Start = 4` plus `IFEO` prevent Defender from re-starting (even clicking *Restart now* fails), it causes no continuous CPU usage, and desktop popups and the tray icon (`HideSystray = 1`, `DisableNotifications = 1`, `DisableEnhancedNotifications = 1`) are already suppressed.
+- **Trade-off**: Without using a binary injector to spoof a dummy third-party AV into `wscsvc`, stopping `wscsvc` is the only way to suppress this check—which breaks the Windows Security and Core Isolation UI.
 
 <details>
-<summary>2. Does it support running in WinRE offline recovery command prompt?</summary>
+<summary>2. Why did an "Emerging risks" section appear in Windows Security after an update?</summary>
 
-No. The script uses `{current}` with `bcdedit`, which refers to the RAM-disk recovery environment inside WinRE rather than the installed OS. Run it from a booted Normal or Safe Mode desktop.
+This is a built-in UI panel added in newer `Microsoft.SecHealthUI` updates and does not conflict with this script. Because Defender and its telemetry are disabled, it simply displays *"Risk information not available"* and can be safely ignored.
+
+</details>
+
+<details>
+<summary>3. Does it support running inside WinRE offline recovery command prompt?</summary>
+
+No. The script passes `{current}` to `bcdedit` (which points to the temporary RAM-disk recovery OS in WinRE). Run it from a booted Normal or Safe Mode desktop.
 
 </details>
 
