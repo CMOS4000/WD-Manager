@@ -5,7 +5,7 @@
 一款开源、透明的 Windows 11 / Windows 10 **单文件纯批处理脚本（`.cmd`）**，用于彻底禁用或一键恢复 Microsoft Defender 杀毒服务、驱动及弹窗通知，同时不影响 Windows 安全中心界面的正常打开。
 
 > [!NOTE]
-> 零第三方二进制、零外置 `.ps1` 脚本、零注入驱动或常驻后台进程，所有修改均可通过选项 `[2]` 完整可逆恢复。
+> 零第三方二进制、零外置 `.ps1` 脚本、零注入驱动或常驻后台进程；所有由 `[1]` 写入的项均可通过 `[2]` 精准还原，并保留其他自定义策略。
 
 ---
 
@@ -27,14 +27,14 @@
 ## 核心特性
 
 - **精准禁用杀毒，不干预其他安全特性**：
-  - 禁用 `WinDefend`、`WdFilter`、`WdBoot`、`WdNisSvc`、`WdNisDrv`、`MDCoreSvc`、`MpDefenderCoreService`（`Start = 4`）。
+  - 禁用 `WinDefend`、`WdFilter`、`WdBoot`、`WdNisSvc`、`WdNisDrv`、`MDCoreSvc`、`MpDefenderCoreService`、`WdAiNisDrv`（`Start = 4`），并在进入安全模式过渡期间临时摘除 `SafeBoot\Minimal\WinDefend` 防止引擎抢跑（完成禁用后自动还原该键值，不留系统篡改痕迹）。
   - 为 `MsMpEng.exe`、`MpDefenderCoreService.exe`、`NisSrv.exe`、`ConfigSecurityPolicy.exe`、`MpCmdRun.exe` 配置 `IFEO` 调试器劫持（`%SystemRoot%\System32\taskkill.exe` 展开路径）作为第二道防线。
-  - 写入隐藏于“病毒和威胁防护”内的策略（实时/行为/IOAV/脚本扫描、开发人员驱动器保护 `DisableAsyncScanOnOpen`、定时扫描、云保护、样本提交、受控文件夹访问），并停用 Defender 计划任务、ETW 日志（`Operational` / `WHC`）与 Autologger，同时隐藏托盘图标（`HideSystray = 1`）并关闭警告弹窗。
+  - 写入隐藏于“病毒和威胁防护”内的策略（实时/行为/IOAV/脚本扫描、启发式与定时扫描、云保护、样本提交、受控文件夹访问）以及防服务自愈/防更新唤醒策略（`ServiceKeepAlive`、`AllowFastServiceStartup`、`PUAProtection`、`Signature Updates`），停用 Defender 计划任务、ETW 日志（`Operational` / `WHC`）与 Autologger，同时隐藏托盘图标（`HideSystray = 1`）并关闭警告弹窗。
   - **不干预** 内核隔离（VBS / 内存完整性 HVCI / 内核模式硬件强制堆栈保护）、LSA 保护、防火墙（`mpssvc`）、安全中心服务（`wscsvc` / `SecurityHealthService`），以及可在设置中手动开关的 SmartScreen 与智能应用控制。
 - **低误报、高透明**：
   - 纯明文批处理结合系统原生工具（`reg.exe`、`bcdedit.exe`、`schtasks.exe`、`sc.exe`），无混淆与进程注入；正常模式下仅引导进安全模式再改核心项，实测基本不会被运行中的 Defender 误判隔离或拦截。
 - **双击即用 & 流程可控**：
-  - 通过 `HKU\S-1-5-19` 判定权限（兼容安全模式），自动 UAC 提权；每次操作后均完整探测并展示服务、IFEO、策略、计划任务与 `safeboot` 状态，所有重启均需输入 `Y` + 回车确认。
+  - 通过 `HKU\S-1-5-19` 判定权限（兼容安全模式），自动 UAC 提权；每次操作后校验全部写入策略与日志配置，并以语言无关 XML 方式探测计划任务及服务、IFEO、`safeboot` 状态，所有重启均需输入 `Y` + 回车确认。
 - **双语切换 & 编码保护**：
   - 默认简体中文（`CP936`），自动保存并在退出时还原调用方终端代码页；按 `[L]` 可在 **中文 / English** 间即时切换。
 
@@ -44,7 +44,7 @@
 
 ### 1. 执行 `[1]` 关闭后的状态探测
 
-> 注：下图为底层核心服务已停用时，在正常模式下运行 `[1]` 直通同步策略的输出；首次在安全模式下执行 `[1]` 时也会打印完整探测并附加 `safeboot` 清除结果。
+> 注：本页界面与探测示例截图录制于 `v1.0.0`（下图为底层核心服务已停用时，正常模式下运行 `[1]` 直通同步策略的输出）；自 `v1.1.0` 起已移除失效的 `DisableAsyncScanOnOpen`（菜单更正为“计划扫描”），并补齐 `ServiceKeepAlive` 等 42 项完整校验；首次在安全模式下执行 `[1]` 时还会附加 `safeboot` 清除状态。
 
 <img src="assets/disable-probe.jpg" alt="关闭操作结果探测" width="760" />
 
@@ -87,7 +87,7 @@ git clone https://github.com/CMOS4000/WD-Manager.git
 
 ### 3. 恢复 Windows Defender
 
-运行 `WD-Manager.cmd` 输入 **`2`** 回车，脚本将清空 `Policies\Windows Defender`、恢复服务/驱动启动类型与 IFEO/ETW/通知/托盘设置，并在 `Schedule` 运行时启用计划任务；核对后输入 **`Y`** 回车重启生效。
+运行 `WD-Manager.cmd` 输入 **`2`** 回车，脚本将精准清除自身写入的策略键值（自动裁剪空键并保留其他自定义策略）、恢复服务/驱动启动类型与 IFEO/ETW/通知/托盘设置，并在 `Schedule` 运行时启用计划任务；核对后输入 **`Y`** 回车重启生效。
 
 > [!TIP]
 > 安全模式下因未运行任务计划服务（`Schedule`），计划任务启用会被自动跳过；回到正常桌面后再次运行一次 `[2]` 即可补全启用。
