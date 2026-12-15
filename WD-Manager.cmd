@@ -37,8 +37,66 @@ set "DEFPOL=HKLM\SOFTWARE\Policies\Microsoft\Windows Defender"
 set "DEFLOC=HKLM\SOFTWARE\Microsoft\Windows Defender"
 set "SCPOL=HKLM\SOFTWARE\Policies\Microsoft\Windows Defender Security Center"
 set "IFEO=HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options"
+
+:: 单一集中清单（关闭、恢复、探测严格对齐）
+set "SVC_DISABLE_LIST=WinDefend WdFilter WdBoot WdNisSvc WdNisDrv MDCoreSvc MpDefenderCoreService WdAiNisDrv"
+set "SVC_RESTORE_LIST=WinDefend:2 WdFilter:0 WdBoot:0 WdNisSvc:3 WdNisDrv:3 MDCoreSvc:2 MpDefenderCoreService:2 WdAiNisDrv:3"
+set "IFEO_LIST=MsMpEng.exe MpDefenderCoreService.exe NisSrv.exe ConfigSecurityPolicy.exe MpCmdRun.exe"
+
+set "TASK_COUNT=5"
+set "TASK_1=\Microsoft\Windows\Windows Defender\Windows Defender Cache Maintenance"
+set "TASK_2=\Microsoft\Windows\Windows Defender\Windows Defender Cleanup"
+set "TASK_3=\Microsoft\Windows\Windows Defender\Windows Defender Scheduled Scan"
+set "TASK_4=\Microsoft\Windows\Windows Defender\Windows Defender Verification"
+set "TASK_5=\Microsoft\Windows\ExploitGuard\ExploitGuard MDM policy Refresh"
+
+set "POL_COUNT=40"
+set "P1=%DEFPOL%|DisableAntiSpyware|1|DEL"
+set "P2=%DEFPOL%|DisableAntiVirus|1|DEL"
+set "P3=%DEFPOL%|DisableRoutinelyTakingAction|1|DEL"
+set "P4=%DEFPOL%\Real-Time Protection|DisableRealtimeMonitoring|1|DEL"
+set "P5=%DEFPOL%\Real-Time Protection|DisableBehaviorMonitoring|1|DEL"
+set "P6=%DEFPOL%\Real-Time Protection|DisableOnAccessProtection|1|DEL"
+set "P7=%DEFPOL%\Real-Time Protection|DisableIOAVProtection|1|DEL"
+set "P8=%DEFPOL%\Real-Time Protection|DisableIntrusionPreventionSystem|1|DEL"
+set "P9=%DEFPOL%\Real-Time Protection|DisableScanOnRealtimeEnable|1|DEL"
+set "P10=%DEFPOL%\Real-Time Protection|DisableRawWriteNotification|1|DEL"
+set "P11=%DEFPOL%\Real-Time Protection|DisableScriptScanning|1|DEL"
+set "P12=%DEFPOL%\Scan|DisableHeuristics|1|DEL"
+set "P13=%DEFPOL%\Scan|DisableArchiveScanning|1|DEL"
+set "P14=%DEFPOL%\Scan|DisableEmailScanning|1|DEL"
+set "P15=%DEFPOL%\Scan|DisableRemovableDriveScanning|1|DEL"
+set "P16=%DEFPOL%\Scan|DisablePackedExeScanning|1|DEL"
+set "P17=%DEFPOL%\Scan|DisableScanningNetworkFiles|1|DEL"
+set "P18=%DEFPOL%\Scan|DisableScanningMappedNetworkDrivesForFullScan|1|DEL"
+set "P19=%DEFPOL%\Scan|DisableCatchupFullScan|1|DEL"
+set "P20=%DEFPOL%\Scan|DisableCatchupQuickScan|1|DEL"
+set "P21=%DEFPOL%\Scan|ScheduleDay|8|DEL"
+set "P22=%DEFPOL%\Spynet|DisableBlockAtFirstSeen|1|DEL"
+set "P23=%DEFPOL%\Spynet|SpynetReporting|0|DEL"
+set "P24=%DEFPOL%\Spynet|SubmitSamplesConsent|2|DEL"
+set "P25=%DEFPOL%\MpEngine|MpEnablePus|0|DEL"
+set "P26=%DEFPOL%\MpEngine|MpCloudBlockLevel|0|DEL"
+set "P27=%DEFPOL%\MpEngine|EnableFileHashComputation|0|DEL"
+set "P28=%DEFPOL%\Windows Defender Exploit Guard\Controlled Folder Access|EnableControlledFolderAccess|0|DEL"
+set "P29=%DEFPOL%\UX Configuration|Notification_Suppress|1|DEL"
+set "P30=%DEFPOL%\UX Configuration|SuppressRebootNotification|1|DEL"
+set "P31=%SCPOL%\Systray|HideSystray|1|DEL"
+set "P32=%DEFLOC%|DisableAntiSpyware|1|0"
+set "P33=%DEFLOC%|DisableAntiVirus|1|0"
+set "P34=HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications|DisableNotifications|1|0"
+set "P35=HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications|DisableEnhancedNotifications|1|0"
+set "P36=%DEFPOL%|ServiceKeepAlive|0|DEL"
+set "P37=%DEFPOL%|AllowFastServiceStartup|0|DEL"
+set "P38=%DEFPOL%|PUAProtection|0|DEL"
+set "P39=%DEFPOL%\Signature Updates|DisableUpdateOnStartupWithoutEngine|1|DEL"
+set "P40=%DEFPOL%\Signature Updates|DisableScanOnUpdate|1|DEL"
+
 set "BAD_INPUT=0"
 set "UI_LANG=CN"
+set "REG_FAIL=0"
+set "TASK_FAIL=0"
+set "RESTORE_FAIL=0"
 
 :menu
 cls
@@ -48,7 +106,7 @@ if defined SAFEBOOT_OPTION set "IN_SAFEMODE=1"
 call :refresh_status
 
 echo ============================================================================
-call :cecho "                  Windows Defender 快捷开关工具 v1.0.0" "                  Windows Defender Quick Toggle Tool v1.0.0"
+call :cecho "                  Windows Defender 快捷开关工具 v1.1.0" "                  Windows Defender Quick Toggle Tool v1.1.0"
 if "!IN_SAFEMODE!"=="1" (
     call :cecho "                  [当前环境: 安全模式 !SAFEBOOT_OPTION!]" "                  [Environment: Safe Mode !SAFEBOOT_OPTION!]"
 ) else (
@@ -60,7 +118,7 @@ echo ===========================================================================
 echo.
 call :cecho "  当前状态：" "  Current Status:"
 call :cecho "    - 核心服务与驱动 [WinDefend/WdFilter] : !ST_CORE!" "    - Core Services & Drivers [WinDefend/WdFilter]  : !ST_CORE!"
-call :cecho "    - 实时防护/云保护/样本/开发驱动保护   : !ST_RTP!" "    - Real-Time / Cloud / Samples / Dev Drive       : !ST_RTP!"
+call :cecho "    - 实时防护/云保护/样本/计划扫描       : !ST_RTP!" "    - Real-Time / Cloud / Samples / Scheduled Scans : !ST_RTP!"
 call :cecho "    - 勒索软件防护 [受控文件夹访问]       : !ST_CFA!" "    - Ransomware [Controlled Folder Access]         : !ST_CFA!"
 call :cecho "    - Defender 日志通道 [Operational/WHC] : !ST_ETW!" "    - Defender Event Logs [Operational/WHC]         : !ST_ETW!"
 call :cecho "    - 杀毒关闭弹窗与托盘图标              : !ST_NOTIF!" "    - AV Notifications & System Tray Icon           : !ST_NOTIF!"
@@ -110,7 +168,7 @@ if /i "!UI_LANG!"=="EN" (
 goto :menu
 
 :: ============================================================================
-:: 工具函数：语言输出 / 输入清理 / 读 DWORD / 探测 BCD safeboot
+:: 工具函数：语言输出 / 输入清理 / 注册表 / 空键裁剪 / 计划任务 XML 探测
 :: ============================================================================
 :restore_cp
 if defined _OLDCP %SystemRoot%\System32\chcp.com %_OLDCP% <nul >nul 2>&1
@@ -173,6 +231,76 @@ exit /b 0
 :has_safeboot_bcd
 set "%~1=0"
 bcdedit.exe /enum "{current}" 2>nul | findstr.exe /i /r /c:"^safeboot[ 	]" /c:"^[ 	][ 	]*safeboot[ 	]" >nul && set "%~1=1"
+exit /b 0
+
+:ensure_safeboot_windefend
+reg.exe query "HKLM\SYSTEM\CurrentControlSet\Control\SafeBoot\Minimal\WinDefend" >nul 2>&1
+if errorlevel 1 reg.exe add "HKLM\SYSTEM\CurrentControlSet\Control\SafeBoot\Minimal\WinDefend" /ve /t REG_SZ /d "Service" /f >nul 2>&1
+exit /b 0
+
+:reg_add_dword
+reg.exe add "%~1" /v "%~2" /t REG_DWORD /d %~3 /f >nul 2>&1
+if errorlevel 1 (
+    if not "%~4"=="" set /a "%~4+=1"
+    exit /b 1
+)
+exit /b 0
+
+:del_value_if_exists
+reg.exe query "%~1" /v "%~2" >nul 2>&1
+if errorlevel 1 exit /b 0
+reg.exe delete "%~1" /v "%~2" /f >nul 2>&1
+if errorlevel 1 (
+    if not "%~3"=="" set /a "%~3+=1"
+    exit /b 1
+)
+exit /b 0
+
+:prune_key_if_empty
+reg.exe query "%~1" >nul 2>&1
+if errorlevel 1 exit /b 0
+reg.exe query "%~1" 2>nul | findstr.exe /i /r /c:"[ 	]REG_" /c:"^HKEY_" >nul
+if not errorlevel 1 exit /b 0
+reg.exe delete "%~1" /f >nul 2>&1
+if errorlevel 1 (
+    if not "%~2"=="" set /a "%~2+=1"
+    exit /b 1
+)
+exit /b 0
+
+:prune_empty_policy_keys
+for %%K in (
+    "%DEFPOL%\Real-Time Protection"
+    "%DEFPOL%\Scan"
+    "%DEFPOL%\Signature Updates"
+    "%DEFPOL%\Spynet"
+    "%DEFPOL%\MpEngine"
+    "%DEFPOL%\Windows Defender Exploit Guard\Controlled Folder Access"
+    "%DEFPOL%\Windows Defender Exploit Guard"
+    "%DEFPOL%\UX Configuration"
+    "%DEFPOL%"
+    "%SCPOL%\Systray"
+    "%SCPOL%"
+) do call :prune_key_if_empty %%K %~1
+exit /b 0
+
+:task_state
+set "%~1=MISSING"
+schtasks.exe /Query /TN "%~2" >nul 2>&1
+if errorlevel 1 exit /b 0
+set "_TS_IN="
+set "_TS_DIS=0"
+for /f "usebackq delims=" %%L in (`schtasks.exe /Query /TN "%~2" /XML 2^>nul`) do (
+    set "_TS_L=%%L"
+    if "!_TS_L:<Settings>=!" neq "!_TS_L!" set "_TS_IN=1"
+    if defined _TS_IN if "!_TS_L:<Enabled>false</Enabled>=!" neq "!_TS_L!" set "_TS_DIS=1"
+    if "!_TS_L:</Settings>=!" neq "!_TS_L!" set "_TS_IN="
+)
+if "!_TS_DIS!"=="1" (
+    set "%~1=DISABLED"
+) else (
+    set "%~1=ENABLED"
+)
 exit /b 0
 
 :: ============================================================================
@@ -245,7 +373,6 @@ if "!CAN_DIRECT!"=="1" (
     goto :menu
 )
 
-:disable_enter_safemode
 call :cecho "[提示] 当前处于正常启动模式，WD 核心服务或 WdFilter 驱动正在运行或未彻底禁用。" "[Notice] Running in Normal Mode; WinDefend or WdFilter is active or not fully disabled."
 call :cecho "       彻底关闭 WD 核心服务与驱动需要在【安全模式】下进行。" "       Disabling core Defender services and drivers requires booting into Safe Mode."
 call :cecho "       [提醒] 最小安全模式下可能需要输入账户密码而非 PIN 码；若开启 BitLocker 请先确认恢复密钥。" "       [Reminder] Minimal Safe Mode may require your account password instead of PIN; back up BitLocker recovery key if enabled."
@@ -256,10 +383,13 @@ if /i not "!CONFIRM!"=="Y" goto :menu
 echo.
 call :arm_safemode "[错误] bcdedit 设置安全模式失败，已取消操作与重启！请检查引导配置或手动进入安全模式。" "[Error] bcdedit failed to set Safe Mode. Aborted operation and reboot. Check boot config or enter Safe Mode manually."
 if errorlevel 1 goto :menu
+reg.exe delete "HKLM\SYSTEM\CurrentControlSet\Control\SafeBoot\Minimal\WinDefend" /f >nul 2>&1
+set "TASK_FAIL=0"
 call :cecho "正在提前禁用 Defender 计划任务（因安全模式不运行任务计划服务）..." "Disabling Defender scheduled tasks in advance (Task Scheduler is inactive in Safe Mode)..."
-call :set_defender_tasks DISABLE
+call :set_defender_tasks DISABLE TASK_FAIL
 echo.
 call :cecho "[已设置] 下次启动将进入最小安全模式。" "[Configured] Next boot will enter Minimal Safe Mode."
+if !TASK_FAIL! gtr 0 call :cecho "[警告]   部分 Defender 计划任务禁用失败，进入安全模式完成关闭后可再检查。" "[Warning]  Some Defender scheduled tasks failed to disable."
 call :cecho "         进入安全模式桌面后，请再次运行本脚本并选择 [1]！" "         Once on the Safe Mode desktop, run this script again and select [1]."
 call :do_reboot
 goto :menu
@@ -267,6 +397,7 @@ goto :menu
 :disable_in_safemode
 call :cecho "[安全模式] 正在彻底关闭 WD 核心服务、各项防护开关、计划任务与日志..." "[Safe Mode] Disabling WD core services, protection policies, scheduled tasks, and event logs..."
 call :apply_disable_all
+call :ensure_safeboot_windefend
 bcdedit.exe /deletevalue "{current}" safeboot >nul 2>&1
 call :has_safeboot_bcd SB_LEFT
 
@@ -286,38 +417,34 @@ if /i "!RB!"=="Y" call :do_reboot
 goto :menu
 
 :: ============================================================================
-:: [2] 恢复 WD 服务
+:: [2] 恢复 WD 服务（精准还原脚本修改项并保留其他自定义策略）
 :: ============================================================================
 :action_restore_wd
 set "BAD_INPUT=0"
+set "RESTORE_FAIL=0"
 echo.
 call :cecho "正在恢复 WD 核心服务、驱动、计划任务、ETW 日志、托盘与通知..." "Restoring WD core services, drivers, scheduled tasks, ETW logs, tray icon, and notifications..."
 
-reg.exe delete "%DEFPOL%" /f >nul 2>&1
-reg.exe add "%DEFLOC%" /v DisableAntiSpyware /t REG_DWORD /d 0 /f >nul 2>&1
-reg.exe add "%DEFLOC%" /v DisableAntiVirus /t REG_DWORD /d 0 /f >nul 2>&1
+for /l %%I in (1,1,!POL_COUNT!) do call :pol_restore_item %%I
+call :prune_empty_policy_keys RESTORE_FAIL
 
-for %%E in (MsMpEng.exe MpDefenderCoreService.exe NisSrv.exe ConfigSecurityPolicy.exe MpCmdRun.exe MpCopyAccelerator.exe MpDlpCmd.exe MpDlpService.exe) do (
-    reg.exe delete "%IFEO%\%%E" /v Debugger /f >nul 2>&1
+for %%E in (%IFEO_LIST%) do (
+    call :del_value_if_exists "%IFEO%\%%E" "Debugger" RESTORE_FAIL
 )
 
-reg.exe add "HKLM\SYSTEM\CurrentControlSet\Services\WinDefend" /v Start /t REG_DWORD /d 2 /f >nul 2>&1
-reg.exe add "HKLM\SYSTEM\CurrentControlSet\Services\WdFilter" /v Start /t REG_DWORD /d 0 /f >nul 2>&1
-reg.exe add "HKLM\SYSTEM\CurrentControlSet\Services\WdBoot" /v Start /t REG_DWORD /d 0 /f >nul 2>&1
-reg.exe add "HKLM\SYSTEM\CurrentControlSet\Services\WdNisSvc" /v Start /t REG_DWORD /d 3 /f >nul 2>&1
-reg.exe add "HKLM\SYSTEM\CurrentControlSet\Services\WdNisDrv" /v Start /t REG_DWORD /d 3 /f >nul 2>&1
-reg.exe query "HKLM\SYSTEM\CurrentControlSet\Services\MDCoreSvc" >nul 2>&1 && reg.exe add "HKLM\SYSTEM\CurrentControlSet\Services\MDCoreSvc" /v Start /t REG_DWORD /d 2 /f >nul 2>&1
-reg.exe query "HKLM\SYSTEM\CurrentControlSet\Services\MpDefenderCoreService" >nul 2>&1 && reg.exe add "HKLM\SYSTEM\CurrentControlSet\Services\MpDefenderCoreService" /v Start /t REG_DWORD /d 2 /f >nul 2>&1
-reg.exe query "HKLM\SYSTEM\CurrentControlSet\Services\Sense" >nul 2>&1 && reg.exe add "HKLM\SYSTEM\CurrentControlSet\Services\Sense" /v Start /t REG_DWORD /d 3 /f >nul 2>&1
+for %%P in (%SVC_RESTORE_LIST%) do (
+    for /f "tokens=1,2 delims=:" %%U in ("%%P") do (
+        reg.exe query "HKLM\SYSTEM\CurrentControlSet\Services\%%U" >nul 2>&1
+        if !errorlevel! equ 0 (
+            call :reg_add_dword "HKLM\SYSTEM\CurrentControlSet\Services\%%U" "Start" "%%V" RESTORE_FAIL
+        )
+    )
+)
 
-call :set_etw_logging 1
+call :set_etw_logging 1 RESTORE_FAIL
+call :ensure_safeboot_windefend
 
-sc.exe query Schedule 2>nul | findstr.exe /r /c:"4  *RUNNING" >nul && call :set_defender_tasks ENABLE
-
-reg.exe add "HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications" /v DisableNotifications /t REG_DWORD /d 0 /f >nul 2>&1
-reg.exe add "HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications" /v DisableEnhancedNotifications /t REG_DWORD /d 0 /f >nul 2>&1
-reg.exe delete "%SCPOL%\Systray" /f >nul 2>&1
-reg.exe query "%SCPOL%" /s 2>nul | findstr.exe /i /r /c:"[ 	]REG_" /c:"Windows Defender Security Center[\\]" >nul || reg.exe delete "%SCPOL%" /f >nul 2>&1
+sc.exe query Schedule 2>nul | findstr.exe /r /c:"4  *RUNNING" >nul && call :set_defender_tasks ENABLE RESTORE_FAIL
 
 set "SB_LEFT=0"
 if "!IN_SAFEMODE!"=="1" (
@@ -341,6 +468,17 @@ echo.
 call :ask_line RB "请核对以上状态。输入 Y 并按回车立即重启使服务生效 [直接回车或输入其他返回菜单]: " "Verify status above. Enter Y to reboot now for services to take effect [or Enter to return]: "
 if /i "!RB!"=="Y" call :do_reboot
 goto :menu
+
+:pol_restore_item
+set "_PDEF=!P%~1!"
+for /f "tokens=1-4 delims=|" %%A in ("!_PDEF!") do (
+    if /i "%%D"=="DEL" (
+        call :del_value_if_exists "%%A" "%%B" RESTORE_FAIL
+    ) else (
+        call :reg_add_dword "%%A" "%%B" "%%D" RESTORE_FAIL
+    )
+)
+exit /b 0
 
 :: ============================================================================
 :: [A] 进入安全模式 / [R] 进入正常启动
@@ -376,6 +514,7 @@ if "!SB_LEFT!"=="1" (
     pause
     goto :menu
 )
+call :ensure_safeboot_windefend
 call :cecho "已清除安全模式引导项，正在重启进入正常桌面..." "Safe Mode boot flag cleared. Rebooting to normal desktop..."
 call :do_reboot
 goto :menu
@@ -394,99 +533,75 @@ exit /b 0
 :: 内部关闭逻辑（服务 + 病毒和威胁防护全套子项 + 勒索软件防护 + ETW + 托盘与弹窗）
 :: ============================================================================
 :apply_disable_all
-reg.exe add "%DEFPOL%" /v DisableAntiSpyware /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%" /v DisableAntiVirus /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%" /v DisableRoutinelyTakingAction /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFLOC%" /v DisableAntiSpyware /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFLOC%" /v DisableAntiVirus /t REG_DWORD /d 1 /f >nul 2>&1
+set "REG_FAIL=0"
+set "TASK_FAIL=0"
 
-:: 实时保护 + 行为监控 + IOAV + 脚本扫描 + 开发人员驱动器保护
-reg.exe add "%DEFPOL%\Real-Time Protection" /v DisableRealtimeMonitoring /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Real-Time Protection" /v DisableBehaviorMonitoring /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Real-Time Protection" /v DisableOnAccessProtection /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Real-Time Protection" /v DisableIOAVProtection /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Real-Time Protection" /v DisableIntrusionPreventionSystem /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Real-Time Protection" /v DisableScanOnRealtimeEnable /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Real-Time Protection" /v DisableRawWriteNotification /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Real-Time Protection" /v DisableScriptScanning /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Real-Time Protection" /v DisableAsyncScanOnOpen /t REG_DWORD /d 1 /f >nul 2>&1
-
-:: 各类计划与触发扫描
-reg.exe add "%DEFPOL%\Scan" /v DisableHeuristics /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Scan" /v DisableArchiveScanning /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Scan" /v DisableEmailScanning /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Scan" /v DisableRemovableDriveScanning /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Scan" /v DisablePackedExeScanning /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Scan" /v DisableScanningNetworkFiles /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Scan" /v DisableScanningMappedNetworkDrivesForFullScan /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Scan" /v DisableCatchupFullScan /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Scan" /v DisableCatchupQuickScan /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Scan" /v ScheduleDay /t REG_DWORD /d 8 /f >nul 2>&1
-
-:: 云提供的保护 + 自动提交样本
-reg.exe add "%DEFPOL%\Spynet" /v DisableBlockAtFirstSeen /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Spynet" /v SpynetReporting /t REG_DWORD /d 0 /f >nul 2>&1
-reg.exe add "%DEFPOL%\Spynet" /v SubmitSamplesConsent /t REG_DWORD /d 2 /f >nul 2>&1
-
-reg.exe add "%DEFPOL%\MpEngine" /v MpEnablePus /t REG_DWORD /d 0 /f >nul 2>&1
-reg.exe add "%DEFPOL%\MpEngine" /v MpCloudBlockLevel /t REG_DWORD /d 0 /f >nul 2>&1
-reg.exe add "%DEFPOL%\MpEngine" /v EnableFileHashComputation /t REG_DWORD /d 0 /f >nul 2>&1
-
-:: 勒索软件防护 - 受控文件夹访问
-reg.exe add "%DEFPOL%\Windows Defender Exploit Guard\Controlled Folder Access" /v EnableControlledFolderAccess /t REG_DWORD /d 0 /f >nul 2>&1
-
-:: 杀毒关闭弹窗抑制与隐藏托盘图标
-reg.exe add "%DEFPOL%\UX Configuration" /v Notification_Suppress /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%DEFPOL%\UX Configuration" /v SuppressRebootNotification /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications" /v DisableNotifications /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications" /v DisableEnhancedNotifications /t REG_DWORD /d 1 /f >nul 2>&1
-reg.exe add "%SCPOL%\Systray" /v HideSystray /t REG_DWORD /d 1 /f >nul 2>&1
+for /l %%I in (1,1,!POL_COUNT!) do call :pol_disable_item %%I
 
 :: 关闭 Defender ETW 日志通道与 Autologger
-call :set_etw_logging 0
+call :set_etw_logging 0 REG_FAIL
 
 :: 若任务计划服务正在运行，禁用 Defender 计划任务
-sc.exe query Schedule 2>nul | findstr.exe /r /c:"4  *RUNNING" >nul && call :set_defender_tasks DISABLE
+sc.exe query Schedule 2>nul | findstr.exe /r /c:"4  *RUNNING" >nul && call :set_defender_tasks DISABLE TASK_FAIL
 
 :: 进程 IFEO 屏蔽与核心服务/驱动禁用
-for %%E in (MsMpEng.exe MpDefenderCoreService.exe NisSrv.exe ConfigSecurityPolicy.exe MpCmdRun.exe) do (
+for %%E in (%IFEO_LIST%) do (
     reg.exe add "%IFEO%\%%E" /v Debugger /t REG_SZ /d "%SystemRoot%\System32\taskkill.exe" /f >nul 2>&1
+    if errorlevel 1 set /a "REG_FAIL+=1"
 )
 
-for %%S in (WinDefend WdFilter WdBoot WdNisSvc WdNisDrv MDCoreSvc MpDefenderCoreService) do (
+for %%S in (%SVC_DISABLE_LIST%) do (
     reg.exe query "HKLM\SYSTEM\CurrentControlSet\Services\%%S" >nul 2>&1
     if !errorlevel! equ 0 (
-        reg.exe add "HKLM\SYSTEM\CurrentControlSet\Services\%%S" /v Start /t REG_DWORD /d 4 /f >nul 2>&1
+        call :reg_add_dword "HKLM\SYSTEM\CurrentControlSet\Services\%%S" "Start" "4" REG_FAIL
     )
+)
+exit /b 0
+
+:pol_disable_item
+set "_PDEF=!P%~1!"
+for /f "tokens=1-4 delims=|" %%A in ("!_PDEF!") do (
+    call :reg_add_dword "%%A" "%%B" "%%C" REG_FAIL
 )
 exit /b 0
 
 :set_etw_logging
 set "ETW_VAL=%~1"
+set "ETW_ERR_VAR=%~2"
 for %%C in (
     "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/Operational"
     "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/WHC"
 ) do (
-    reg.exe query %%C >nul 2>&1 && reg.exe add %%C /v Enabled /t REG_DWORD /d !ETW_VAL! /f >nul 2>&1
+    reg.exe query %%C >nul 2>&1
+    if !errorlevel! equ 0 (
+        reg.exe add %%C /v Enabled /t REG_DWORD /d !ETW_VAL! /f >nul 2>&1
+        if errorlevel 1 if defined ETW_ERR_VAR set /a "!ETW_ERR_VAR!+=1"
+    )
 )
 for %%A in (
     "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderApiLogger"
     "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderAuditLogger"
 ) do (
-    reg.exe query %%A >nul 2>&1 && reg.exe add %%A /v Start /t REG_DWORD /d !ETW_VAL! /f >nul 2>&1
+    reg.exe query %%A >nul 2>&1
+    if !errorlevel! equ 0 (
+        reg.exe add %%A /v Start /t REG_DWORD /d !ETW_VAL! /f >nul 2>&1
+        if errorlevel 1 if defined ETW_ERR_VAR set /a "!ETW_ERR_VAR!+=1"
+    )
 )
 exit /b 0
 
 :set_defender_tasks
 set "TASK_OP=%~1"
-for %%T in (
-    "\Microsoft\Windows\Windows Defender\Windows Defender Cache Maintenance"
-    "\Microsoft\Windows\Windows Defender\Windows Defender Cleanup"
-    "\Microsoft\Windows\Windows Defender\Windows Defender Scheduled Scan"
-    "\Microsoft\Windows\Windows Defender\Windows Defender Verification"
-    "\Microsoft\Windows\ExploitGuard\ExploitGuard MDM policy Refresh"
-) do (
-    schtasks.exe /Query /TN %%T >nul 2>&1 && schtasks.exe /Change /TN %%T /!TASK_OP! >nul 2>&1
+set "TASK_ERR_VAR=%~2"
+for /l %%I in (1,1,!TASK_COUNT!) do call :task_exec %%I
+exit /b 0
+
+:task_exec
+set "_TNAME=!TASK_%~1!"
+schtasks.exe /Query /TN "!_TNAME!" >nul 2>&1
+if !errorlevel! equ 0 (
+    schtasks.exe /Change /TN "!_TNAME!" /!TASK_OP! >nul 2>&1
+    if errorlevel 1 if defined TASK_ERR_VAR set /a "!TASK_ERR_VAR!+=1"
 )
 exit /b 0
 
@@ -495,7 +610,7 @@ exit /b 0
 :: ============================================================================
 :probe_services_disable
 call :cecho "  [1] 核心服务与驱动探测：" "  [1] Core Services & Drivers:"
-for %%S in (WinDefend WdFilter WdBoot WdNisSvc WdNisDrv MDCoreSvc MpDefenderCoreService) do (
+for %%S in (%SVC_DISABLE_LIST%) do (
     reg.exe query "HKLM\SYSTEM\CurrentControlSet\Services\%%S" >nul 2>&1
     if !errorlevel! equ 0 (
         call :read_dword "HKLM\SYSTEM\CurrentControlSet\Services\%%S" "Start" TMP_ST
@@ -507,7 +622,7 @@ for %%S in (WinDefend WdFilter WdBoot WdNisSvc WdNisDrv MDCoreSvc MpDefenderCore
     )
 )
 call :cecho "  [2] 进程 IFEO 屏蔽探测：" "  [2] Process IFEO Hijack:"
-for %%E in (MsMpEng.exe MpDefenderCoreService.exe NisSrv.exe ConfigSecurityPolicy.exe MpCmdRun.exe) do (
+for %%E in (%IFEO_LIST%) do (
     reg.exe query "%IFEO%\%%E" /v Debugger 2>nul | findstr.exe /i /c:"%SystemRoot%\System32\taskkill.exe" >nul
     if !errorlevel! equ 0 (
         call :cecho "      [已屏蔽] %%E" "      [Blocked]   %%E"
@@ -519,9 +634,9 @@ exit /b 0
 
 :probe_policies_disable
 call :cecho "  [3] 防护策略、计划任务与日志探测：" "  [3] Policies, Scheduled Tasks & Logs:"
-call :show_pol "%DEFPOL%" "DisableAntiSpyware" "1" "策略总开关 DisableAntiSpyware" "Policy Master Switch DisableAntiSpyware"
+call :show_pol "%DEFPOL%" "DisableAntiSpyware" "1" "策略禁用标志 DisableAntiSpyware" "Policy Flag DisableAntiSpyware"
+call :show_pol "%DEFPOL%" "ServiceKeepAlive" "0" "防自愈保活 ServiceKeepAlive" "Anti-Revive ServiceKeepAlive"
 call :show_pol "%DEFPOL%\Real-Time Protection" "DisableRealtimeMonitoring" "1" "实时保护" "Real-Time Protection"
-call :show_pol "%DEFPOL%\Real-Time Protection" "DisableAsyncScanOnOpen" "1" "开发人员驱动器保护" "Dev Drive Protection"
 call :show_pol "%DEFPOL%\Spynet" "SpynetReporting" "0" "云提供的保护" "Cloud-Delivered Protection"
 call :show_pol "%DEFPOL%\Spynet" "SubmitSamplesConsent" "2" "自动提交样本" "Automatic Sample Submission"
 call :show_pol "%DEFPOL%\Windows Defender Exploit Guard\Controlled Folder Access" "EnableControlledFolderAccess" "0" "勒索软件防护-受控文件夹访问" "Ransomware - Controlled Folder Access"
@@ -530,24 +645,68 @@ call :show_pol "%DEFPOL%\UX Configuration" "Notification_Suppress" "1" "杀毒关闭
 call :show_pol "%SCPOL%\Systray" "HideSystray" "1" "任务栏安全中心托盘图标隐藏" "Hide Security Center Tray Icon"
 call :show_pol "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/Operational" "Enabled" "0" "Defender Operational 事件日志" "Defender Operational Event Log"
 call :show_pol "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/WHC" "Enabled" "0" "Defender WHC 事件日志" "Defender WHC Event Log"
+call :verify_disable_policies
+if !REG_FAIL! gtr 0 call :cecho "      [警告]   注册表写入过程有 !REG_FAIL! 项返回失败，请检查上述异常项" "      [Warning]  !REG_FAIL! registry write operation(s) returned errors; check details above"
+if !TASK_FAIL! gtr 0 call :cecho "      [警告]   计划任务禁用过程有 !TASK_FAIL! 项返回失败" "      [Warning]  !TASK_FAIL! scheduled task disable operation(s) failed"
 call :probe_tasks_status DISABLE
+exit /b 0
+
+:verify_disable_policies
+set "POL_CHK=0"
+set "POL_MIS=0"
+for /l %%I in (1,1,!POL_COUNT!) do call :verify_one_disable_pol %%I
+for %%A in (
+    "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderApiLogger"
+    "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderAuditLogger"
+) do (
+    reg.exe query %%A >nul 2>&1
+    if !errorlevel! equ 0 (
+        set /a "POL_CHK+=1"
+        call :read_dword %%A "Start" _AG_ST
+        if not "!_AG_ST!"=="0" (
+            set /a "POL_MIS+=1"
+            call :cecho "      [异常]   %%~nxA : Start=!_AG_ST! [期望 0]" "      [Mismatch] %%~nxA : Start=!_AG_ST! [Expected 0]"
+        )
+    )
+)
+if "!POL_MIS!"=="0" (
+    call :cecho "      [已校验] 全部 !POL_CHK! 项策略与 Autologger 日志写入一致" "      [Verified] All !POL_CHK! policy and Autologger entries verified"
+) else (
+    call :cecho "      [警告]   共有 !POL_MIS! 项策略或 Autologger 配置未达到期望值" "      [Warning]  !POL_MIS! policy or Autologger entry value(s) did not match target"
+)
+exit /b 0
+
+:verify_one_disable_pol
+set "_PDEF=!P%~1!"
+for /f "tokens=1-4 delims=|" %%A in ("!_PDEF!") do (
+    set /a "POL_CHK+=1"
+    call :read_dword "%%A" "%%B" _GOT
+    if not "!_GOT!"=="%%C" (
+        set /a "POL_MIS+=1"
+        call :cecho "      [异常]   %%B : 当前值=!_GOT! [期望 %%C]" "      [Mismatch] %%B : Value=!_GOT! [Expected %%C]"
+    )
+)
 exit /b 0
 
 :probe_services_restore
 call :cecho "  [1] 核心服务与驱动恢复探测：" "  [1] Core Services & Drivers:"
-for %%S in (WinDefend WdFilter WdBoot WdNisSvc WdNisDrv MDCoreSvc MpDefenderCoreService Sense) do (
-    reg.exe query "HKLM\SYSTEM\CurrentControlSet\Services\%%S" >nul 2>&1
-    if !errorlevel! equ 0 (
-        call :read_dword "HKLM\SYSTEM\CurrentControlSet\Services\%%S" "Start" TMP_ST
-        if "!TMP_ST!"=="4" (
-            call :cecho "      [仍为禁用] %%S : Start=4" "      [Still Disabled] %%S : Start=4"
-        ) else (
-            call :cecho "      [已恢复]   %%S : Start=!TMP_ST!" "      [Restored]       %%S : Start=!TMP_ST!"
+for %%P in (%SVC_RESTORE_LIST%) do (
+    for /f "tokens=1,2 delims=:" %%U in ("%%P") do (
+        reg.exe query "HKLM\SYSTEM\CurrentControlSet\Services\%%U" >nul 2>&1
+        if !errorlevel! equ 0 (
+            call :read_dword "HKLM\SYSTEM\CurrentControlSet\Services\%%U" "Start" TMP_ST
+            if "!TMP_ST!"=="4" (
+                call :cecho "      [仍为禁用] %%U : Start=4" "      [Still Disabled] %%U : Start=4"
+            ) else if "!TMP_ST!"=="%%V" (
+                call :cecho "      [已恢复]   %%U : Start=!TMP_ST!" "      [Restored]       %%U : Start=!TMP_ST!"
+            ) else (
+                call :cecho "      [异常]     %%U : Start=!TMP_ST! [期望 %%V]" "      [Mismatch]       %%U : Start=!TMP_ST! [Expected %%V]"
+            )
         )
     )
 )
 call :cecho "  [2] 进程 IFEO 清理探测：" "  [2] Process IFEO Cleanup:"
-for %%E in (MsMpEng.exe MpDefenderCoreService.exe NisSrv.exe ConfigSecurityPolicy.exe MpCmdRun.exe) do (
+for %%E in (%IFEO_LIST%) do (
     reg.exe query "%IFEO%\%%E" /v Debugger >nul 2>&1
     if !errorlevel! equ 0 (
         call :cecho "      [仍有劫持] %%E" "      [Still Hijacked] %%E"
@@ -559,17 +718,13 @@ exit /b 0
 
 :probe_policies_restore
 call :cecho "  [3] 组策略、计划任务与日志恢复探测：" "  [3] Policies, Scheduled Tasks & Logs:"
-reg.exe query "%DEFPOL%" /s 2>nul | findstr.exe /i /r /c:"[ 	]REG_" >nul
-if %errorlevel% equ 0 (
-    call :cecho "      [注意]   Policies\Windows Defender 仍有残留键值" "      [Notice]   Remaining values under Policies\Windows Defender"
-) else (
-    call :cecho "      [已清空] Policies\Windows Defender 策略已全部清除" "      [Cleared]  Policies\Windows Defender policies removed"
-)
+call :verify_restore_policies
 call :read_dword "%DEFLOC%" "DisableAntiSpyware" LOC_AS
-if "!LOC_AS!"=="0" (
-    call :cecho "      [已恢复] DisableAntiSpyware=0" "      [Restored] DisableAntiSpyware=0"
+call :read_dword "%DEFLOC%" "DisableAntiVirus" LOC_AV
+if "!LOC_AS!:!LOC_AV!"=="0:0" (
+    call :cecho "      [已恢复] DisableAntiSpyware=0, DisableAntiVirus=0" "      [Restored] DisableAntiSpyware=0, DisableAntiVirus=0"
 ) else (
-    call :cecho "      [当前值] DisableAntiSpyware=!LOC_AS!" "      [Value]    DisableAntiSpyware=!LOC_AS!"
+    call :cecho "      [当前值] DisableAntiSpyware=!LOC_AS!, DisableAntiVirus=!LOC_AV!" "      [Value]    DisableAntiSpyware=!LOC_AS!, DisableAntiVirus=!LOC_AV!"
 )
 call :read_dword "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/Operational" "Enabled" E_OP
 call :read_dword "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/WHC" "Enabled" E_WHC
@@ -591,7 +746,36 @@ if "!N_VAL!:!NE_VAL!"=="0:0" (
 ) else (
     call :cecho "      [当前值] 安全中心通知 DisableNotifications=!N_VAL!, Enhanced=!NE_VAL!" "      [Value]    Security Center notifications DisableNotifications=!N_VAL!, Enhanced=!NE_VAL!"
 )
+if !RESTORE_FAIL! gtr 0 call :cecho "      [警告]   恢复过程有 !RESTORE_FAIL! 项操作返回失败" "      [Warning]  !RESTORE_FAIL! restore operation(s) returned errors"
 call :probe_tasks_status ENABLE
+exit /b 0
+
+:verify_restore_policies
+set "LEFT_DEFPOL=0"
+for /l %%I in (1,1,!POL_COUNT!) do call :check_one_restore_pol %%I
+if "!LEFT_DEFPOL!"=="0" (
+    reg.exe query "%DEFPOL%" >nul 2>&1
+    if errorlevel 1 (
+        call :cecho "      [已清空] Policies\Windows Defender 策略已全部清除" "      [Cleared]  Policies\Windows Defender policies removed"
+    ) else (
+        call :cecho "      [已恢复] 脚本策略已清除（已保留原有自定义策略项）" "      [Restored] Script policies cleared (custom policies preserved)"
+    )
+) else (
+    call :cecho "      [注意]   仍有 !LEFT_DEFPOL! 项脚本写入的策略键值未清除" "      [Notice]   !LEFT_DEFPOL! script policy value(s) still remain"
+)
+exit /b 0
+
+:check_one_restore_pol
+set "_PDEF=!P%~1!"
+for /f "tokens=1-4 delims=|" %%A in ("!_PDEF!") do (
+    if /i "%%D"=="DEL" if /i not "%%A"=="%SCPOL%\Systray" (
+        call :read_dword "%%A" "%%B" _R_VAL
+        if not "!_R_VAL!"=="UNSET" (
+            set /a "LEFT_DEFPOL+=1"
+            call :cecho "      [未清]   %%B=!_R_VAL!" "      [Remain]   %%B=!_R_VAL!"
+        )
+    )
+)
 exit /b 0
 
 :probe_tasks_status
@@ -603,25 +787,7 @@ if %errorlevel% neq 0 (
 )
 set "TASK_CNT=0"
 set "TASK_OK=1"
-for %%T in (
-    "\Microsoft\Windows\Windows Defender\Windows Defender Cache Maintenance"
-    "\Microsoft\Windows\Windows Defender\Windows Defender Cleanup"
-    "\Microsoft\Windows\Windows Defender\Windows Defender Scheduled Scan"
-    "\Microsoft\Windows\Windows Defender\Windows Defender Verification"
-    "\Microsoft\Windows\ExploitGuard\ExploitGuard MDM policy Refresh"
-) do (
-    schtasks.exe /Query /TN %%T >nul 2>&1
-    if !errorlevel! equ 0 (
-        set /a TASK_CNT+=1
-        schtasks.exe /Query /TN %%T /FO LIST 2>nul | findstr.exe /i "Disabled 已禁用" >nul
-        set "IS_DIS=!errorlevel!"
-        if "!EXPECT_TASK!"=="DISABLE" (
-            if not "!IS_DIS!"=="0" set "TASK_OK=0"
-        ) else (
-            if "!IS_DIS!"=="0" set "TASK_OK=0"
-        )
-    )
-)
+for /l %%I in (1,1,!TASK_COUNT!) do call :probe_one_task %%I
 if "!TASK_CNT!"=="0" (
     call :cecho "      [提示]   未在本机发现上述 Defender 计划任务" "      [Notice]   No matching Defender scheduled tasks found"
 ) else if "!EXPECT_TASK!"=="DISABLE" (
@@ -636,6 +802,18 @@ if "!TASK_CNT!"=="0" (
     ) else (
         call :cecho "      [异常]   部分 Defender 计划任务仍为禁用状态" "      [Warning]  Some Defender scheduled tasks are still disabled"
     )
+)
+exit /b 0
+
+:probe_one_task
+set "_TNAME=!TASK_%~1!"
+call :task_state _TS "!_TNAME!"
+if "!_TS!"=="MISSING" exit /b 0
+set /a "TASK_CNT+=1"
+if "!EXPECT_TASK!"=="DISABLE" (
+    if not "!_TS!"=="DISABLED" set "TASK_OK=0"
+) else (
+    if "!_TS!"=="DISABLED" set "TASK_OK=0"
 )
 exit /b 0
 
