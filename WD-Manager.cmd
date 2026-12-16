@@ -1,4 +1,10 @@
 @echo off
+if not defined PROCESSOR_ARCHITEW6432 goto :arch_ok
+if not exist "%SystemRoot%\Sysnative\cmd.exe" goto :arch_ok
+"%SystemRoot%\Sysnative\cmd.exe" /d /s /c ""%~f0" %*"
+exit /b %errorlevel%
+
+:arch_ok
 setlocal EnableExtensions
 set "_OLDCP="
 for /f "tokens=2 delims=:" %%C in ('%SystemRoot%\System32\chcp.com 2^>nul ^<nul') do set "_OLDCP=%%C"
@@ -40,7 +46,8 @@ set "IFEO=HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution
 
 :: 单一集中清单（关闭、恢复、探测严格对齐）
 set "SVC_DISABLE_LIST=WinDefend WdFilter WdBoot WdNisSvc WdNisDrv MDCoreSvc MpDefenderCoreService WdAiNisDrv"
-set "SVC_RESTORE_LIST=WinDefend:2 WdFilter:0 WdBoot:0 WdNisSvc:3 WdNisDrv:3 MDCoreSvc:2 MpDefenderCoreService:2 WdAiNisDrv:3"
+:: 注：Win11 原厂默认通常保持 WdAiNisDrv 为 Start=4，恢复清单不强行将其设为 3
+set "SVC_RESTORE_LIST=WinDefend:2 WdFilter:0 WdBoot:0 WdNisSvc:3 WdNisDrv:3 MDCoreSvc:2 MpDefenderCoreService:2"
 set "IFEO_LIST=MsMpEng.exe MpDefenderCoreService.exe NisSrv.exe ConfigSecurityPolicy.exe MpCmdRun.exe"
 
 set "TASK_COUNT=4"
@@ -105,7 +112,7 @@ if defined SAFEBOOT_OPTION set "IN_SAFEMODE=1"
 call :refresh_status
 
 echo ============================================================================
-call :cecho "                  Windows Defender 快捷开关工具 v1.1.1" "                  Windows Defender Quick Toggle Tool v1.1.1"
+call :cecho "                  Windows Defender 快捷开关工具 v1.1.2" "                  Windows Defender Quick Toggle Tool v1.1.2"
 if "!IN_SAFEMODE!"=="1" (
     call :cecho "                  [当前环境: 安全模式 !SAFEBOOT_OPTION!]" "                  [Environment: Safe Mode !SAFEBOOT_OPTION!]"
 ) else (
@@ -206,7 +213,7 @@ set "SB_ARM_OK=1"
 bcdedit.exe /set "{current}" safeboot minimal >nul 2>&1
 if errorlevel 1 set "SB_ARM_OK=0"
 call :has_safeboot_bcd SB_CHK
-if "!SB_CHK!"=="0" set "SB_ARM_OK=0"
+if not "!SB_CHK!"=="1" set "SB_ARM_OK=0"
 if "!SB_ARM_OK!"=="0" (
     call :cecho "%~1" "%~2"
     pause
@@ -229,7 +236,29 @@ exit /b 0
 
 :has_safeboot_bcd
 set "%~1=0"
+bcdedit.exe /enum "{current}" >nul 2>&1
+if errorlevel 1 (
+    set "%~1=ERR"
+    exit /b 0
+)
 bcdedit.exe /enum "{current}" 2>nul | findstr.exe /i /r /c:"^safeboot[ 	]" /c:"^[ 	][ 	]*safeboot[ 	]" >nul && set "%~1=1"
+exit /b 0
+
+:read_svc_runstate
+set "%~2=UNKNOWN"
+for /f "tokens=4" %%A in ('sc.exe query "%~1" 2^>nul ^| findstr.exe /i /r /c:"^[ 	]*STATE[ 	]*:"') do (
+    set "%~2=%%A"
+)
+exit /b 0
+
+:report_safeboot_clear
+if "%~1"=="0" (
+    call :cecho "  - 安全模式引导项 [safeboot] : 已清除，下次重启回到正常桌面" "  - Safe Mode Boot Flag [safeboot] : Cleared; next reboot returns to normal desktop"
+) else if "%~1"=="ERR" (
+    call :cecho "  - 安全模式引导项 [safeboot] : [警告] bcdedit 读取 BCD 失败，无法确认 safeboot 是否已清除，请手动运行 [R]" "  - Safe Mode Boot Flag [safeboot] : [Warning] Failed to query BCD; verify safeboot manually or run [R]"
+) else (
+    call :cecho "  - 安全模式引导项 [safeboot] : [警告] 未能自动清除，重启前请手动运行 [R] 或检查 BCD" "  - Safe Mode Boot Flag [safeboot] : [Warning] Failed to clear automatically; run [R] or check BCD before rebooting"
+)
 exit /b 0
 
 :ensure_safeboot_windefend
@@ -364,12 +393,13 @@ echo.
 if "!IN_SAFEMODE!"=="1" goto :disable_in_safemode
 
 set "CAN_DIRECT=1"
-for %%S in (WinDefend WdFilter MpDefenderCoreService) do (
+for %%S in (%SVC_DISABLE_LIST%) do (
     reg.exe query "HKLM\SYSTEM\CurrentControlSet\Services\%%S" >nul 2>&1
     if !errorlevel! equ 0 (
         call :read_dword "HKLM\SYSTEM\CurrentControlSet\Services\%%S" "Start" TMP_ST
         if not "!TMP_ST!"=="4" set "CAN_DIRECT=0"
-        sc.exe query %%S 2>nul | findstr.exe /r /c:"1  *STOPPED" >nul || set "CAN_DIRECT=0"
+        call :read_svc_runstate "%%S" _SVC_RUN
+        if /i not "!_SVC_RUN!"=="STOPPED" set "CAN_DIRECT=0"
     )
 )
 
@@ -426,11 +456,7 @@ echo.
 call :cecho "==================== 关闭操作结果探测 ====================" "==================== Disable Result Probe ===================="
 call :probe_services_disable
 call :probe_policies_disable
-if "!SB_LEFT!"=="0" (
-    call :cecho "  - 安全模式引导项 [safeboot] : 已清除，下次重启回到正常桌面" "  - Safe Mode Boot Flag [safeboot] : Cleared; next reboot returns to normal desktop"
-) else (
-    call :cecho "  - 安全模式引导项 [safeboot] : [警告] 未能自动清除，重启前请手动运行 [R] 或检查 BCD" "  - Safe Mode Boot Flag [safeboot] : [Warning] Failed to clear automatically; run [R] or check BCD before rebooting"
-)
+call :report_safeboot_clear "!SB_LEFT!"
 echo ==========================================================
 echo.
 call :ask_line RB "请核对以上状态。输入 Y 并按回车立即重启 [直接回车或输入其他返回菜单]: " "Verify status above. Enter Y to reboot now [or Enter to return]: "
@@ -438,7 +464,7 @@ if /i "!RB!"=="Y" call :do_reboot
 goto :menu
 
 :: ============================================================================
-:: [2] 恢复 WD 服务（精准还原脚本修改项并保留其他自定义策略）
+:: [2] 恢复 WD 服务（清除脚本管理项并恢复服务与任务默认状态）
 :: ============================================================================
 :action_restore_wd
 set "BAD_INPUT=0"
@@ -449,12 +475,16 @@ call :cecho "正在恢复 WD 核心服务、驱动、计划任务、ETW 日志、托盘与通知..." "Res
 for /l %%I in (1,1,!POL_COUNT!) do call :pol_restore_item %%I
 for %%N in (DisableNotifications DisableEnhancedNotifications) do (
     call :read_dword "HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications" "%%N" _OLD_N
-    if "!_OLD_N!"=="1" call :reg_add_dword "HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications" "%%N" "0" RESTORE_FAIL
+    if "!_OLD_N!"=="1" call :del_value_if_exists "HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications" "%%N" RESTORE_FAIL
 )
 call :prune_empty_policy_keys RESTORE_FAIL
 
 for %%E in (%IFEO_LIST%) do (
-    call :del_value_if_exists "%IFEO%\%%E" "Debugger" RESTORE_FAIL
+    reg.exe query "%IFEO%\%%E" /v Debugger 2>nul | findstr.exe /i /c:"taskkill.exe" >nul
+    if !errorlevel! equ 0 (
+        call :del_value_if_exists "%IFEO%\%%E" "Debugger" RESTORE_FAIL
+        call :prune_key_if_empty "%IFEO%\%%E" RESTORE_FAIL
+    )
 )
 
 for %%P in (%SVC_RESTORE_LIST%) do (
@@ -481,13 +511,7 @@ echo.
 call :cecho "==================== 恢复操作结果探测 ====================" "==================== Restore Result Probe ===================="
 call :probe_services_restore
 call :probe_policies_restore
-if "!IN_SAFEMODE!"=="1" (
-    if "!SB_LEFT!"=="0" (
-        call :cecho "  - 安全模式引导项 [safeboot] : 已清除，下次重启回到正常桌面" "  - Safe Mode Boot Flag [safeboot] : Cleared; next reboot returns to normal desktop"
-    ) else (
-        call :cecho "  - 安全模式引导项 [safeboot] : [警告] 未能清除，请手动运行 [R]" "  - Safe Mode Boot Flag [safeboot] : [Warning] Failed to clear; please run [R] manually"
-    )
-)
+if "!IN_SAFEMODE!"=="1" call :report_safeboot_clear "!SB_LEFT!"
 echo ==========================================================
 echo.
 call :ask_line RB "请核对以上状态。输入 Y 并按回车立即重启使服务生效 [直接回车或输入其他返回菜单]: " "Verify status above. Enter Y to reboot now for services to take effect [or Enter to return]: "
@@ -526,7 +550,9 @@ goto :menu
 set "BAD_INPUT=0"
 echo.
 call :has_safeboot_bcd SB_CUR
-if "!IN_SAFEMODE!"=="0" if "!SB_CUR!"=="0" (
+if "!SB_CUR!"=="ERR" (
+    call :cecho "[警告] 无法读取当前 BCD（bcdedit 查询失败），以下操作将尝试清除 safeboot 并重新校验。" "[Warning] Failed to query BCD via bcdedit; proceeding will attempt removal and re-check."
+) else if "!IN_SAFEMODE!"=="0" if "!SB_CUR!"=="0" (
     call :cecho "[提示] 当前已是正常启动模式，且 BCD 中未检测到 safeboot 引导项。" "[Notice] Already in Normal Boot Mode and no safeboot entry was found in BCD."
 )
 call :ask_line CONFIRM "确定清除安全模式引导项并重启回到正常启动吗？[输入 Y 按回车确认 / 其他回车返回菜单]: " "Clear Safe Mode boot flag and reboot to Normal Mode? [Y + Enter to confirm / other to cancel]: "
@@ -534,8 +560,12 @@ if /i not "!CONFIRM!"=="Y" goto :menu
 
 bcdedit.exe /deletevalue "{current}" safeboot >nul 2>&1
 call :has_safeboot_bcd SB_LEFT
-if "!SB_LEFT!"=="1" (
-    call :cecho "[错误] 未能清除安全模式引导项，已取消重启！请检查 BCD 权限。" "[Error] Failed to clear Safe Mode boot flag. Reboot aborted; check BCD permissions."
+if not "!SB_LEFT!"=="0" (
+    if "!SB_LEFT!"=="ERR" (
+        call :cecho "[错误] bcdedit 读取或校验 BCD 失败，已取消自动重启！请检查 BCD 权限。" "[Error] bcdedit failed to read or verify BCD. Auto-reboot aborted; check BCD permissions."
+    ) else (
+        call :cecho "[错误] 未能清除安全模式引导项，已取消重启！请检查 BCD 权限。" "[Error] Failed to clear Safe Mode boot flag. Reboot aborted; check BCD permissions."
+    )
     pause
     goto :menu
 )
@@ -641,10 +671,15 @@ for %%S in (%SVC_DISABLE_LIST%) do (
     reg.exe query "HKLM\SYSTEM\CurrentControlSet\Services\%%S" >nul 2>&1
     if !errorlevel! equ 0 (
         call :read_dword "HKLM\SYSTEM\CurrentControlSet\Services\%%S" "Start" TMP_ST
+        call :read_svc_runstate "%%S" _SVC_RUN
         if "!TMP_ST!"=="4" (
-            call :cecho "      [已关闭] %%S : Start=4" "      [Disabled] %%S : Start=4"
+            if /i "!_SVC_RUN!"=="STOPPED" (
+                call :cecho "      [已关闭] %%S : Start=4 (STOPPED)" "      [Disabled] %%S : Start=4 (STOPPED)"
+            ) else (
+                call :cecho "      [待重启] %%S : Start=4 (当前 !_SVC_RUN!，重启后生效)" "      [Pending]  %%S : Start=4 (Currently !_SVC_RUN!; reboot required)"
+            )
         ) else (
-            call :cecho "      [未成功] %%S : Start=!TMP_ST! [期望 4]" "      [Failed]   %%S : Start=!TMP_ST! [Expected 4]"
+            call :cecho "      [未成功] %%S : Start=!TMP_ST! (!_SVC_RUN!) [期望 4]" "      [Failed]   %%S : Start=!TMP_ST! (!_SVC_RUN!) [Expected 4]"
         )
     )
 )
@@ -727,12 +762,13 @@ for %%P in (%SVC_RESTORE_LIST%) do (
         reg.exe query "HKLM\SYSTEM\CurrentControlSet\Services\%%U" >nul 2>&1
         if !errorlevel! equ 0 (
             call :read_dword "HKLM\SYSTEM\CurrentControlSet\Services\%%U" "Start" TMP_ST
+            call :read_svc_runstate "%%U" _SVC_RUN
             if "!TMP_ST!"=="4" (
-                call :cecho "      [仍为禁用] %%U : Start=4" "      [Still Disabled] %%U : Start=4"
+                call :cecho "      [仍为禁用] %%U : Start=4 (!_SVC_RUN!)" "      [Still Disabled] %%U : Start=4 (!_SVC_RUN!)"
             ) else if "!TMP_ST!"=="%%V" (
-                call :cecho "      [已恢复]   %%U : Start=!TMP_ST!" "      [Restored]       %%U : Start=!TMP_ST!"
+                call :cecho "      [已恢复]   %%U : Start=!TMP_ST! (当前 !_SVC_RUN!)" "      [Restored]       %%U : Start=!TMP_ST! (Currently !_SVC_RUN!)"
             ) else (
-                call :cecho "      [异常]     %%U : Start=!TMP_ST! [期望 %%V]" "      [Mismatch]       %%U : Start=!TMP_ST! [Expected %%V]"
+                call :cecho "      [异常]     %%U : Start=!TMP_ST! (!_SVC_RUN!) [期望 %%V]" "      [Mismatch]       %%U : Start=!TMP_ST! (!_SVC_RUN!) [Expected %%V]"
             )
         )
     )
@@ -741,7 +777,12 @@ call :cecho "  [2] 进程 IFEO 清理探测：" "  [2] Process IFEO Cleanup:"
 for %%E in (%IFEO_LIST%) do (
     reg.exe query "%IFEO%\%%E" /v Debugger >nul 2>&1
     if !errorlevel! equ 0 (
-        call :cecho "      [仍有劫持] %%E" "      [Still Hijacked] %%E"
+        reg.exe query "%IFEO%\%%E" /v Debugger 2>nul | findstr.exe /i /c:"taskkill.exe" >nul
+        if !errorlevel! equ 0 (
+            call :cecho "      [仍有劫持] %%E" "      [Still Hijacked] %%E"
+        ) else (
+            call :cecho "      [已保留]   %%E [非本脚本 Debugger]" "      [Preserved]      %%E [Custom Debugger]"
+        )
     ) else (
         call :cecho "      [已清除]   %%E" "      [Cleared]        %%E"
     )
@@ -804,7 +845,7 @@ if "!LEFT_DEFPOL!"=="0" (
     if errorlevel 1 (
         call :cecho "      [已清空] Policies\Windows Defender 策略已全部清除" "      [Cleared]  Policies\Windows Defender policies removed"
     ) else (
-        call :cecho "      [已恢复] 脚本策略已清除（已保留原有自定义策略项）" "      [Restored] Script policies cleared (custom policies preserved)"
+        call :cecho "      [已恢复] 脚本管理的策略键值已全部清除（未删其他已有或受保护子键）" "      [Restored] Managed policy values cleared (other existing or protected keys untouched)"
     )
 ) else (
     call :cecho "      [注意]   仍有 !LEFT_DEFPOL! 项脚本写入的策略键值未清除" "      [Notice]   !LEFT_DEFPOL! script policy value(s) still remain"
@@ -829,6 +870,9 @@ set "EXPECT_TASK=%~1"
 sc.exe query Schedule 2>nul | findstr.exe /r /c:"4  *RUNNING" >nul
 if %errorlevel% neq 0 (
     call :cecho "      [提示]   任务计划服务未运行 [如当前为安全模式属正常]，无法在线查询计划任务状态" "      [Notice]   Task Scheduler service is not running [normal in Safe Mode]; skipping online task query"
+    if /i "!EXPECT_TASK!"=="DISABLE" (
+        call :cecho "      [提醒]   若本次经 [A] 或手动方式进入安全模式，回正常桌面后建议再运行一次 [1] 以禁用计划任务" "      [Reminder] If you entered Safe Mode via [A] or manually, run [1] once more in Normal Mode to disable tasks"
+    )
     exit /b 0
 )
 set "TASK_CNT=0"

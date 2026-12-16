@@ -5,7 +5,7 @@
 An open-source, transparent **single-file batch script (`.cmd`)** for Windows 11 / Windows 10 that thoroughly disables or restores Microsoft Defender antivirus services, drivers, and notifications without breaking the Windows Security UI.
 
 > [!NOTE]
-> Zero third-party binaries, zero external `.ps1` scripts, zero injected drivers or background daemons. `[2]` deletes only the policy values written by this script (preserving other custom policies) and restores modified services, scheduled tasks, and logs to Windows defaults.
+> Zero third-party binaries, zero external `.ps1` scripts, zero injected drivers or background daemons. `[2]` clears the policy values managed by this script (without touching unrelated custom policies), cleans only the IFEO entries added by this script, and restores the modified core services, scheduled tasks, and event logs to their default states.
 
 ---
 
@@ -27,14 +27,15 @@ An open-source, transparent **single-file batch script (`.cmd`)** for Windows 11
 ## Key Features
 
 - **Targeted Antivirus Disablement, Zero Interference Elsewhere**:
-  - Disables `WinDefend`, `WdFilter`, `WdBoot`, `WdNisSvc`, `WdNisDrv`, `MDCoreSvc`, `MpDefenderCoreService`, and `WdAiNisDrv` (`Start = 4`), while temporarily guarding `SafeBoot\Minimal\WinDefend` during the Safe Mode hop (and restoring it once disabled so no persistent boot modification remains).
-  - Sets `IFEO` `Debugger` entries (resolved `%SystemRoot%\System32\taskkill.exe` path) for `MsMpEng.exe`, `MpDefenderCoreService.exe`, `NisSrv.exe`, `ConfigSecurityPolicy.exe`, and `MpCmdRun.exe` as a secondary safeguard.
+  - Disables `WinDefend`, `WdFilter`, `WdBoot`, `WdNisSvc`, `WdNisDrv`, `MDCoreSvc`, `MpDefenderCoreService`, and `WdAiNisDrv` (`Start = 4`; on restore only the 7 core components are reverted, while `WdAiNisDrv`—which defaults to `Start = 4` on stock Windows 11—is left untouched). During the Minimal Safe Mode transition initiated via `[1]`, `SafeBoot\Minimal\WinDefend` is temporarily guarded against premature engine startup and restored automatically afterward.
+  - Sets `IFEO` `Debugger` entries (resolved `%SystemRoot%\System32\taskkill.exe` path) for `MsMpEng.exe`, `MpDefenderCoreService.exe`, `NisSrv.exe`, `ConfigSecurityPolicy.exe`, and `MpCmdRun.exe` as a secondary safeguard; `[2]` removes `Debugger` only if it matches `taskkill.exe`, preserving any custom debuggers.
   - Applies policies hidden inside *Virus & threat protection* (Real-Time/Behavior/IOAV/Script scanning, heuristics & scheduled scans, Cloud Protection, Sample Submission, Controlled Folder Access) along with anti-revive / update-block policies (`ServiceKeepAlive`, `AllowFastServiceStartup`, `PUAProtection`, `Signature Updates`), disables Defender tasks (`\Microsoft\Windows\Windows Defender\*` only, leaving Exploit Guard tasks untouched), ETW logs (`Operational` / `WHC`) & Autologgers, and writes official `Policies\Windows Defender Security Center` entries to hide the tray icon (`HideSystray = 1`) and suppress notifications (`DisableNotifications = 1`, `DisableEnhancedNotifications = 1`).
   - **Leaves untouched** Core Isolation (VBS / Memory Integrity HVCI / Kernel-mode Hardware-enforced Stack Protection), LSA Protection, Firewall (`mpssvc`), Windows Security services (`wscsvc` / `SecurityHealthService`), as well as SmartScreen and Smart App Control.
 - **Low False-Positive Profile & Full Transparency**:
   - Written in plain, readable batch code using standard system utilities (`reg.exe`, `bcdedit.exe`, `schtasks.exe`, `sc.exe`) with no obfuscation or process injection. In Normal Mode it simply guides you into Safe Mode before touching protected keys, so active Windows Defender rarely flags or quarantines it.
 - **Double-Click Ready & Controlled Flow**:
-  - Checks admin rights via `HKU\S-1-5-19` (Safe Mode compatible) with auto-UAC elevation; reports Tamper Protection state and avoids kernel driver locks in Safe Mode; verifies all written policy and logging registry values (distinguishing missing keys from access denied), probes scheduled tasks via language-independent XML along with services, IFEO, and `safeboot` status, and requires `Y` + `Enter` before any reboot.
+  - Automatically detects 32-bit WoW64 launchers and re-execs under native 64-bit `cmd.exe` (preventing `WOW6432Node` registry redirection and missing `bcdedit.exe`); checks admin rights via `HKU\S-1-5-19` (Safe Mode compatible) with auto-UAC elevation.
+  - Reports Tamper Protection state and avoids kernel driver locks in Safe Mode; verifies all written policy and logging registry values (distinguishing missing keys from access denied), probes both service `Start` types and live runtime states, queries scheduled tasks via language-independent XML, and checks `bcdedit` exit codes before modifying `safeboot` or rebooting (`Y` + `Enter` confirmation required before every reboot).
 - **Bilingual UI & Codepage Safety**:
   - Starts in Simplified Chinese (`CP936`), automatically saves and restores the caller terminal's codepage on exit, and toggles instantly between **中文 / English** via `[L]`.
 
@@ -83,11 +84,12 @@ git clone https://github.com/CMOS4000/WD-Manager.git
 3. On the **Safe Mode desktop**, run `WD-Manager.cmd` again and enter **`1`** + `Enter` to disable core components, apply all policies, and clear `safeboot`; verify the probe summary, then enter **`Y`** + `Enter` to return to Normal Mode.
 
 > [!IMPORTANT]
-> Before entering Minimal Safe Mode, ensure you know your **account password** (not just PIN) and have your **BitLocker recovery key** backed up if drive encryption is enabled.
+> - Before entering Minimal Safe Mode, ensure you know your **account password** (not just PIN) and have your **BitLocker recovery key** backed up if drive encryption is enabled.
+> - Always start disabling from **`[1]`** in Normal Mode (Minimal Safe Mode)—**do not choose Safe Mode with Networking manually**, and avoid entering via `[A]` alone before `[1]` (because `[1]` pre-disables scheduled tasks and guards `SafeBoot\Minimal\WinDefend`; if you entered manually or via `[A]`, run `[1]` once more back in Normal Mode to sync scheduled tasks).
 
 ### 3. Restore Windows Defender
 
-Run `WD-Manager.cmd` and enter **`2`** + `Enter`. The script removes only the policy values it wrote (pruning empty keys while preserving any custom policies), restores service/driver `Start` values, cleans IFEO/ETW/notification/tray settings, and re-enables scheduled tasks when `Schedule` is running; enter **`Y`** + `Enter` to reboot.
+Run `WD-Manager.cmd` and enter **`2`** + `Enter`. The script clears the policy values it manages (pruning empty keys without deleting other custom or OS-protected keys), removes only the script's IFEO hijacks, restores core service/driver `Start` values along with ETW/notification/tray settings, and re-enables scheduled tasks when `Schedule` is running; enter **`Y`** + `Enter` to reboot.
 
 > [!TIP]
 > If you run `[2]` while still in Safe Mode, Task Scheduler (`Schedule`) is inactive so task re-enablement is skipped; run `[2]` once more in Normal Mode to finish re-enabling the scheduled tasks.
@@ -100,7 +102,7 @@ Run `WD-Manager.cmd` and enter **`2`** + `Enter`. The script removes only the po
 | --- | --- |
 | `[1]` | Disable WD services (guides to Safe Mode if core services are active; syncs directly if already disabled) |
 | `[2]` | Restore WD services, drivers, scheduled tasks, ETW logs, tray icon, and notifications |
-| `[A]` | Set next boot to Minimal Safe Mode and reboot |
+| `[A]` | Set next boot to Minimal Safe Mode and reboot (use `[1]` directly when disabling WD) |
 | `[R]` | Clear BCD `safeboot` entry and reboot to Normal Mode |
 | `[L]` | Toggle UI language instantly (`English` / `中文`) |
 | `[0]` | Exit and restore original terminal codepage |

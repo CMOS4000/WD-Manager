@@ -5,7 +5,7 @@
 一款开源、透明的 Windows 11 / Windows 10 **单文件纯批处理脚本（`.cmd`）**，用于彻底禁用或一键恢复 Microsoft Defender 杀毒服务、驱动及弹窗通知，同时不影响 Windows 安全中心界面的正常打开。
 
 > [!NOTE]
-> 零第三方二进制、零外置 `.ps1` 脚本、零注入驱动或常驻后台进程；`[2]` 仅删除脚本写入的策略键值（保留其他自定义策略），并将所涉服务、计划任务与日志恢复至 Windows 默认状态。
+> 零第三方二进制、零外置 `.ps1` 脚本、零注入驱动或常驻后台进程；`[2]` 清除本脚本管理的策略键值（不触碰其他独立策略项），仅清理本脚本写入的 IFEO 劫持，并将所涉主要服务、计划任务与日志恢复至默认状态。
 
 ---
 
@@ -27,14 +27,15 @@
 ## 核心特性
 
 - **精准禁用杀毒，不干预其他安全特性**：
-  - 禁用 `WinDefend`、`WdFilter`、`WdBoot`、`WdNisSvc`、`WdNisDrv`、`MDCoreSvc`、`MpDefenderCoreService`、`WdAiNisDrv`（`Start = 4`），并在进入安全模式过渡期间临时摘除 `SafeBoot\Minimal\WinDefend` 防止引擎抢跑（完成禁用后自动还原该键值，不留系统篡改痕迹）。
-  - 为 `MsMpEng.exe`、`MpDefenderCoreService.exe`、`NisSrv.exe`、`ConfigSecurityPolicy.exe`、`MpCmdRun.exe` 配置 `IFEO` 调试器劫持（`%SystemRoot%\System32\taskkill.exe` 展开路径）作为第二道防线。
+  - 禁用 `WinDefend`、`WdFilter`、`WdBoot`、`WdNisSvc`、`WdNisDrv`、`MDCoreSvc`、`MpDefenderCoreService`、`WdAiNisDrv`（`Start = 4`；恢复时仅还原前 7 项核心组件，`WdAiNisDrv` 在原版 Win11 中默认即 `Start = 4`，不强行改回 `3`），并在通过 `[1]` 进入最小安全模式过渡期间临时摘除 `SafeBoot\Minimal\WinDefend` 防止引擎抢跑（完成禁用后自动还原该键值，不留持久化引导或篡改痕迹）。
+  - 为 `MsMpEng.exe`、`MpDefenderCoreService.exe`、`NisSrv.exe`、`ConfigSecurityPolicy.exe`、`MpCmdRun.exe` 配置 `IFEO` 调试器劫持（`%SystemRoot%\System32\taskkill.exe` 展开路径）作为第二道防线；恢复时仅清理指向 `taskkill.exe` 的条目，保留用户原有自定义调试器。
   - 写入隐藏于“病毒和威胁防护”内的策略（实时/行为/IOAV/脚本扫描、启发式与定时扫描、云保护、样本提交、受控文件夹访问）以及防服务自愈/防更新唤醒策略（`ServiceKeepAlive`、`AllowFastServiceStartup`、`PUAProtection`、`Signature Updates`），停用 Defender 计划任务（`\Microsoft\Windows\Windows Defender\*`，不涉及 Exploit Guard 任务）、ETW 日志（`Operational` / `WHC`）与 Autologger，同时写入官方 `Policies\Windows Defender Security Center` 策略以隐藏托盘图标（`HideSystray = 1`）并关闭通知弹窗（`DisableNotifications = 1`、`DisableEnhancedNotifications = 1`）。
   - **不干预** 内核隔离（VBS / 内存完整性 HVCI / 内核模式硬件强制堆栈保护）、LSA 保护、防火墙（`mpssvc`）、安全中心服务（`wscsvc` / `SecurityHealthService`），以及可在设置中手动开关的 SmartScreen 与智能应用控制。
 - **低误报、高透明**：
   - 纯明文批处理结合系统原生工具（`reg.exe`、`bcdedit.exe`、`schtasks.exe`、`sc.exe`），无混淆与进程注入；正常模式下仅引导进安全模式再改核心项，实测基本不会被运行中的 Defender 误判隔离或拦截。
 - **双击即用 & 流程可控**：
-  - 通过 `HKU\S-1-5-19` 判定权限（兼容安全模式），自动 UAC 提权；提示篡改防护（Tamper Protection）状态并在安全模式下脱离驱动锁写入；每次操作后校验全部写入策略与日志的注册表值（区分键缺失与拒绝访问），并以语言无关 XML 方式探测计划任务及服务、IFEO、`safeboot` 状态，所有重启均需输入 `Y` + 回车确认。
+  - 自动识别 32 位 WoW64 终端入口并重导向至原生 64 位 `cmd.exe`（避免注册表 `WOW6432Node` 重定向与 `bcdedit.exe` 缺失）；通过 `HKU\S-1-5-19` 判定权限（兼容安全模式）并自动 UAC 提权。
+  - 提示篡改防护（Tamper Protection）状态，在安全模式下脱离驱动锁写入；操作后校验全部写入策略与日志注册表值（区分键缺失与拒绝访问）、探测服务启动类型与实际运行态、以语言无关 XML 检查计划任务，并严格校验 `bcdedit` 退出码后再允许清除/设置 `safeboot` 重启（所有重启均需输入 `Y` + 回车确认）。
 - **双语切换 & 编码保护**：
   - 默认简体中文（`CP936`），自动保存并在退出时还原调用方终端代码页；按 `[L]` 可在 **中文 / English** 间即时切换。
 
@@ -83,11 +84,12 @@ git clone https://github.com/CMOS4000/WD-Manager.git
 3. 进入**安全模式桌面**后再次运行 `WD-Manager.cmd` 并输入 **`1`** 回车，脚本完成核心禁用与策略写入并自动清除 `safeboot`，核对探测结果后输入 **`Y`** 回车即可重启回正常桌面。
 
 > [!IMPORTANT]
-> 进入最小安全模式前请先确认：登录可能需要**账户密码**（而非 PIN 码）；若开启了 **BitLocker**，请先备份恢复密钥。
+> - 进入最小安全模式前请先确认：登录可能需要**账户密码**（而非 PIN 码）；若开启了 **BitLocker**，请先备份恢复密钥。
+> - 禁用流程请务必从正常模式下选择 **`[1]`**（进入最小安全模式），**不要手动选择“带网络的安全模式”**；若通过 `[A]` 或手动方式进入安全模式再禁用，因未提前禁用计划任务，回到正常桌面后建议再运行一次 `[1]` 同步。
 
 ### 3. 恢复 Windows Defender
 
-运行 `WD-Manager.cmd` 输入 **`2`** 回车，脚本将精准清除自身写入的策略键值（自动裁剪空键并保留其他自定义策略）、恢复服务/驱动启动类型与 IFEO/ETW/通知/托盘设置，并在 `Schedule` 运行时启用计划任务；核对后输入 **`Y`** 回车重启生效。
+运行 `WD-Manager.cmd` 输入 **`2`** 回车，脚本将清除本脚本管理的策略键值（自动裁剪空键，不删其他自定义或受系统保护的项）、清理本脚本写入的 IFEO 劫持、恢复主要服务/驱动启动类型与 ETW/通知/托盘设置，并在 `Schedule` 运行时启用计划任务；核对后输入 **`Y`** 回车重启生效。
 
 > [!TIP]
 > 安全模式下因未运行任务计划服务（`Schedule`），计划任务启用会被自动跳过；回到正常桌面后再次运行一次 `[2]` 即可补全启用。
@@ -100,7 +102,7 @@ git clone https://github.com/CMOS4000/WD-Manager.git
 | --- | --- |
 | `[1]` | 关闭 WD 服务（正常模式未停用核心服务时引导进安全模式；已停用则直通同步策略） |
 | `[2]` | 恢复 WD 服务、驱动、计划任务、ETW 日志、托盘图标与通知 |
-| `[A]` | 设置下次启动进入最小安全模式并重启 |
+| `[A]` | 设置下次启动进入最小安全模式并重启（关闭 WD 请优先直接使用 `[1]`） |
 | `[R]` | 清除 BCD `safeboot` 引导项并重启回到正常启动 |
 | `[L]` | 即时切换界面语言（`English` / `中文`） |
 | `[0]` | 退出并恢复原终端代码页 |
