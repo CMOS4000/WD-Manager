@@ -34,8 +34,8 @@ An open-source, transparent **single-file batch script (`.cmd`)** for Windows 11
 - **Low False-Positive Profile & Full Transparency**:
   - Written in plain, readable batch code using standard system utilities (`reg.exe`, `bcdedit.exe`, `schtasks.exe`, `sc.exe`) with no obfuscation or process injection. In Normal Mode it simply guides you into Safe Mode before touching protected keys, so active Windows Defender rarely flags or quarantines it.
 - **Double-Click Ready & Controlled Flow**:
-  - Automatically detects 32-bit WoW64 launchers and re-execs under native 64-bit `cmd.exe` (preventing `WOW6432Node` registry redirection and missing `bcdedit.exe`); checks admin rights via `HKU\S-1-5-19` (Safe Mode compatible) with auto-UAC elevation.
-  - Reports Tamper Protection state and avoids kernel driver locks in Safe Mode; verifies all written policy and logging registry values (distinguishing missing keys from access denied), probes both service `Start` types and live runtime states, queries scheduled tasks via language-independent XML, and checks `bcdedit` exit codes before modifying `safeboot` or rebooting (`Y` + `Enter` confirmation required before every reboot).
+  - Automatically detects 32-bit WoW64 launchers and safely re-execs under native 64-bit `cmd.exe` (handling paths with spaces, parentheses, `&`, `^`, or `%VAR%` cleanly to avoid `WOW6432Node` redirection and missing `bcdedit.exe`); checks admin rights via `HKU\S-1-5-19` (Safe Mode compatible) with auto-UAC elevation.
+  - Reports Tamper Protection state and avoids kernel driver locks in Safe Mode; verifies all written policy and logging registry values (distinguishing missing keys from access denied), probes both service `Start` types and live runtime states, queries scheduled tasks via language-independent XML, and uses a single-pass `bcdedit` check with exit-code validation—rolling back failed `safeboot` writes and blocking reboot if `safeboot` cannot be cleared or verified (every allowed reboot requires `Y` + `Enter`).
 - **Bilingual UI & Codepage Safety**:
   - Starts in Simplified Chinese (`CP936`), automatically saves and restores the caller terminal's codepage on exit, and toggles instantly between **中文 / English** via `[L]`.
 
@@ -45,7 +45,7 @@ An open-source, transparent **single-file batch script (`.cmd`)** for Windows 11
 
 ### 1. Verification Probe After `[1]` Disable
 
-> Note: UI and probe screenshots on this page were captured on `v1.0.0` (the image below shows `[1]` direct sync in Normal Mode when core services/drivers are already disabled). Subsequent releases removed `DisableAsyncScanOnOpen` (relabeled "Scheduled Scans"), aligned notification policies with the official `Policies` path, excluded the non-AV `ExploitGuard` task, and added `ServiceKeepAlive` checks, Autologger permission diagnostics, and the `SafeBoot` hop guard; running `[1]` in Minimal Safe Mode also appends `safeboot` removal status.
+> Note: UI and probe screenshots on this page were captured on `v1.1.3` (showing `[1]` direct sync and full verification in Normal Mode when core services/drivers are already disabled; running `[1]` in Minimal Safe Mode also appends `safeboot` removal status).
 
 <img src="assets/disable-probe.jpg" alt="Disable Result Probe" width="760" />
 
@@ -81,7 +81,7 @@ git clone https://github.com/CMOS4000/WD-Manager.git
 
 1. On your **normal desktop**, double-click `WD-Manager.cmd`, accept UAC elevation, enter **`1`**, and press `Enter`.
 2. If core services/drivers are still active, confirm your password and BitLocker key notice, then enter **`Y`** + `Enter` to arm Minimal Safe Mode, pre-disable Defender tasks, and reboot.
-3. On the **Safe Mode desktop**, run `WD-Manager.cmd` again and enter **`1`** + `Enter` to disable core components, apply all policies, and clear `safeboot`; verify the probe summary, then enter **`Y`** + `Enter` to return to Normal Mode.
+3. On the **Safe Mode desktop**, run `WD-Manager.cmd` again and enter **`1`** + `Enter` to disable core components, apply all policies, and clear `safeboot`; once `safeboot` removal is verified, enter **`Y`** + `Enter` to return to Normal Mode.
 
 > [!IMPORTANT]
 > - Before entering Minimal Safe Mode, ensure you know your **account password** (not just PIN) and have your **BitLocker recovery key** backed up if drive encryption is enabled.
