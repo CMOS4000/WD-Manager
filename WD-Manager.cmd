@@ -43,12 +43,11 @@ set "SVC_DISABLE_LIST=WinDefend WdFilter WdBoot WdNisSvc WdNisDrv MDCoreSvc MpDe
 set "SVC_RESTORE_LIST=WinDefend:2 WdFilter:0 WdBoot:0 WdNisSvc:3 WdNisDrv:3 MDCoreSvc:2 MpDefenderCoreService:2 WdAiNisDrv:3"
 set "IFEO_LIST=MsMpEng.exe MpDefenderCoreService.exe NisSrv.exe ConfigSecurityPolicy.exe MpCmdRun.exe"
 
-set "TASK_COUNT=5"
+set "TASK_COUNT=4"
 set "TASK_1=\Microsoft\Windows\Windows Defender\Windows Defender Cache Maintenance"
 set "TASK_2=\Microsoft\Windows\Windows Defender\Windows Defender Cleanup"
 set "TASK_3=\Microsoft\Windows\Windows Defender\Windows Defender Scheduled Scan"
 set "TASK_4=\Microsoft\Windows\Windows Defender\Windows Defender Verification"
-set "TASK_5=\Microsoft\Windows\ExploitGuard\ExploitGuard MDM policy Refresh"
 
 set "POL_COUNT=40"
 set "P1=%DEFPOL%|DisableAntiSpyware|1|DEL"
@@ -84,8 +83,8 @@ set "P30=%DEFPOL%\UX Configuration|SuppressRebootNotification|1|DEL"
 set "P31=%SCPOL%\Systray|HideSystray|1|DEL"
 set "P32=%DEFLOC%|DisableAntiSpyware|1|0"
 set "P33=%DEFLOC%|DisableAntiVirus|1|0"
-set "P34=HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications|DisableNotifications|1|0"
-set "P35=HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications|DisableEnhancedNotifications|1|0"
+set "P34=%SCPOL%\Notifications|DisableNotifications|1|DEL"
+set "P35=%SCPOL%\Notifications|DisableEnhancedNotifications|1|DEL"
 set "P36=%DEFPOL%|ServiceKeepAlive|0|DEL"
 set "P37=%DEFPOL%|AllowFastServiceStartup|0|DEL"
 set "P38=%DEFPOL%|PUAProtection|0|DEL"
@@ -106,7 +105,7 @@ if defined SAFEBOOT_OPTION set "IN_SAFEMODE=1"
 call :refresh_status
 
 echo ============================================================================
-call :cecho "                  Windows Defender 快捷开关工具 v1.1.0" "                  Windows Defender Quick Toggle Tool v1.1.0"
+call :cecho "                  Windows Defender 快捷开关工具 v1.1.1" "                  Windows Defender Quick Toggle Tool v1.1.1"
 if "!IN_SAFEMODE!"=="1" (
     call :cecho "                  [当前环境: 安全模式 !SAFEBOOT_OPTION!]" "                  [Environment: Safe Mode !SAFEBOOT_OPTION!]"
 ) else (
@@ -238,13 +237,24 @@ reg.exe query "HKLM\SYSTEM\CurrentControlSet\Control\SafeBoot\Minimal\WinDefend"
 if errorlevel 1 reg.exe add "HKLM\SYSTEM\CurrentControlSet\Control\SafeBoot\Minimal\WinDefend" /ve /t REG_SZ /d "Service" /f >nul 2>&1
 exit /b 0
 
+:query_key_status
+set "%~1=MISSING"
+reg.exe query "%~2" >nul 2>&1
+if not errorlevel 1 (
+    set "%~1=OK"
+    exit /b 0
+)
+reg.exe query "%~2" 2>&1 | findstr.exe /i /c:"Access is denied" /c:"拒绝访问" >nul
+if not errorlevel 1 set "%~1=DENIED"
+exit /b 0
+
 :reg_add_dword
 reg.exe add "%~1" /v "%~2" /t REG_DWORD /d %~3 /f >nul 2>&1
-if errorlevel 1 (
-    if not "%~4"=="" set /a "%~4+=1"
-    exit /b 1
-)
-exit /b 0
+if not errorlevel 1 exit /b 0
+call :read_dword "%~1" "%~2" _RAD_CUR
+if "!_RAD_CUR!"=="%~3" exit /b 0
+if not "%~4"=="" set /a "%~4+=1"
+exit /b 1
 
 :del_value_if_exists
 reg.exe query "%~1" /v "%~2" >nul 2>&1
@@ -280,6 +290,7 @@ for %%K in (
     "%DEFPOL%\UX Configuration"
     "%DEFPOL%"
     "%SCPOL%\Systray"
+    "%SCPOL%\Notifications"
     "%SCPOL%"
 ) do call :prune_key_if_empty %%K %~1
 exit /b 0
@@ -331,11 +342,14 @@ call :tstr ST_ETW "[已开启/部分开启]" "[Enabled / Partial]"
 if "!ETW_OP!"=="0" if "!ETW_WHC!"=="0" call :tstr ST_ETW "[已关闭]" "[Disabled]"
 
 call :read_dword "%DEFPOL%\UX Configuration" "Notification_Suppress" NOTIF_SUP
+call :read_dword "%SCPOL%\Notifications" "DisableNotifications" SC_NOTIF
 call :read_dword "%SCPOL%\Systray" "HideSystray" HS_VAL
 call :tstr HS_STR "托盘显示" "Tray Visible"
 if "!HS_VAL!"=="1" call :tstr HS_STR "托盘隐藏" "Tray Hidden"
-if "!NOTIF_SUP!"=="1" (
+if "!NOTIF_SUP!:!SC_NOTIF!"=="1:1" (
     call :tstr ST_NOTIF "[已抑制弹窗 / !HS_STR!]" "[Suppressed / !HS_STR!]"
+) else if "!NOTIF_SUP!"=="1" (
+    call :tstr ST_NOTIF "[部分抑制 / !HS_STR!]" "[Partial / !HS_STR!]"
 ) else (
     call :tstr ST_NOTIF "[正常允许弹窗 / !HS_STR!]" "[Allowed / !HS_STR!]"
 )
@@ -375,6 +389,13 @@ if "!CAN_DIRECT!"=="1" (
 
 call :cecho "[提示] 当前处于正常启动模式，WD 核心服务或 WdFilter 驱动正在运行或未彻底禁用。" "[Notice] Running in Normal Mode; WinDefend or WdFilter is active or not fully disabled."
 call :cecho "       彻底关闭 WD 核心服务与驱动需要在【安全模式】下进行。" "       Disabling core Defender services and drivers requires booting into Safe Mode."
+call :read_dword "%DEFLOC%\Features" "TamperProtection" TP_VAL
+if not "!TP_VAL!"=="UNSET" (
+    set /a "_TP_BIT=!TP_VAL! & 1" 2>nul
+    if "!_TP_BIT!"=="1" (
+        call :cecho "       [提示] 检测到篡改防护已启用（TamperProtection=!TP_VAL!），进入安全模式后可脱离驱动锁写入。" "       [Notice] Tamper Protection appears active (TamperProtection=!TP_VAL!); Safe Mode avoids driver locks."
+    )
+)
 call :cecho "       [提醒] 最小安全模式下可能需要输入账户密码而非 PIN 码；若开启 BitLocker 请先确认恢复密钥。" "       [Reminder] Minimal Safe Mode may require your account password instead of PIN; back up BitLocker recovery key if enabled."
 echo.
 call :ask_line CONFIRM "是否现在就设置安全模式、提前禁用计划任务并重启？[输入 Y 按回车确认 / 其他回车返回菜单]: " "Configure Safe Mode, disable Defender tasks, and reboot now? [Y + Enter to confirm / other to cancel]: "
@@ -426,6 +447,10 @@ echo.
 call :cecho "正在恢复 WD 核心服务、驱动、计划任务、ETW 日志、托盘与通知..." "Restoring WD core services, drivers, scheduled tasks, ETW logs, tray icon, and notifications..."
 
 for /l %%I in (1,1,!POL_COUNT!) do call :pol_restore_item %%I
+for %%N in (DisableNotifications DisableEnhancedNotifications) do (
+    call :read_dword "HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications" "%%N" _OLD_N
+    if "!_OLD_N!"=="1" call :reg_add_dword "HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications" "%%N" "0" RESTORE_FAIL
+)
 call :prune_empty_policy_keys RESTORE_FAIL
 
 for %%E in (%IFEO_LIST%) do (
@@ -572,20 +597,22 @@ for %%C in (
     "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/Operational"
     "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/WHC"
 ) do (
-    reg.exe query %%C >nul 2>&1
-    if !errorlevel! equ 0 (
-        reg.exe add %%C /v Enabled /t REG_DWORD /d !ETW_VAL! /f >nul 2>&1
-        if errorlevel 1 if defined ETW_ERR_VAR set /a "!ETW_ERR_VAR!+=1"
+    call :query_key_status _QST %%C
+    if "!_QST!"=="OK" (
+        call :reg_add_dword %%C "Enabled" "!ETW_VAL!" !ETW_ERR_VAR!
+    ) else if "!_QST!"=="DENIED" (
+        if defined ETW_ERR_VAR set /a "!ETW_ERR_VAR!+=1"
     )
 )
 for %%A in (
     "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderApiLogger"
     "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderAuditLogger"
 ) do (
-    reg.exe query %%A >nul 2>&1
-    if !errorlevel! equ 0 (
-        reg.exe add %%A /v Start /t REG_DWORD /d !ETW_VAL! /f >nul 2>&1
-        if errorlevel 1 if defined ETW_ERR_VAR set /a "!ETW_ERR_VAR!+=1"
+    call :query_key_status _QST %%A
+    if "!_QST!"=="OK" (
+        call :reg_add_dword %%A "Start" "!ETW_VAL!" !ETW_ERR_VAR!
+    ) else if "!_QST!"=="DENIED" (
+        if defined ETW_ERR_VAR set /a "!ETW_ERR_VAR!+=1"
     )
 )
 exit /b 0
@@ -642,6 +669,7 @@ call :show_pol "%DEFPOL%\Spynet" "SubmitSamplesConsent" "2" "自动提交样本" "Auto
 call :show_pol "%DEFPOL%\Windows Defender Exploit Guard\Controlled Folder Access" "EnableControlledFolderAccess" "0" "勒索软件防护-受控文件夹访问" "Ransomware - Controlled Folder Access"
 call :show_pol "%DEFPOL%\Scan" "DisableHeuristics" "1" "启发式与定时扫描" "Heuristics & Scheduled Scans"
 call :show_pol "%DEFPOL%\UX Configuration" "Notification_Suppress" "1" "杀毒关闭警告弹窗抑制" "AV Warning Suppression"
+call :show_pol "%SCPOL%\Notifications" "DisableNotifications" "1" "安全中心通知抑制" "Security Center Notification Suppression"
 call :show_pol "%SCPOL%\Systray" "HideSystray" "1" "任务栏安全中心托盘图标隐藏" "Hide Security Center Tray Icon"
 call :show_pol "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/Operational" "Enabled" "0" "Defender Operational 事件日志" "Defender Operational Event Log"
 call :show_pol "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/WHC" "Enabled" "0" "Defender WHC 事件日志" "Defender WHC Event Log"
@@ -659,18 +687,22 @@ for %%A in (
     "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderApiLogger"
     "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderAuditLogger"
 ) do (
-    reg.exe query %%A >nul 2>&1
-    if !errorlevel! equ 0 (
+    call :query_key_status _QST %%A
+    if "!_QST!"=="OK" (
         set /a "POL_CHK+=1"
         call :read_dword %%A "Start" _AG_ST
         if not "!_AG_ST!"=="0" (
             set /a "POL_MIS+=1"
             call :cecho "      [异常]   %%~nxA : Start=!_AG_ST! [期望 0]" "      [Mismatch] %%~nxA : Start=!_AG_ST! [Expected 0]"
         )
+    ) else if "!_QST!"=="DENIED" (
+        set /a "POL_CHK+=1"
+        set /a "POL_MIS+=1"
+        call :cecho "      [受限]   %%~nxA : 拒绝访问 [权限不足或受驱动锁拦截]" "      [Denied] %%~nxA : Access denied [permissions or driver lock]"
     )
 )
 if "!POL_MIS!"=="0" (
-    call :cecho "      [已校验] 全部 !POL_CHK! 项策略与 Autologger 日志写入一致" "      [Verified] All !POL_CHK! policy and Autologger entries verified"
+    call :cecho "      [已校验] 全部 !POL_CHK! 项策略与 Autologger 注册表值一致（核心服务停用后生效）" "      [Verified] All !POL_CHK! policy and Autologger registry values match target"
 ) else (
     call :cecho "      [警告]   共有 !POL_MIS! 项策略或 Autologger 配置未达到期望值" "      [Warning]  !POL_MIS! policy or Autologger entry value(s) did not match target"
 )
@@ -739,12 +771,26 @@ if "!HS_VAL!"=="UNSET" (
 ) else (
     call :cecho "      [注意]   Systray HideSystray=!HS_VAL!" "      [Notice]   Systray HideSystray=!HS_VAL!"
 )
-call :read_dword "HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications" "DisableNotifications" N_VAL
-call :read_dword "HKLM\SOFTWARE\Microsoft\Windows Defender Security Center\Notifications" "DisableEnhancedNotifications" NE_VAL
-if "!N_VAL!:!NE_VAL!"=="0:0" (
-    call :cecho "      [已恢复] 安全中心通知允许弹窗" "      [Restored] Security Center notifications allowed"
+for %%A in (
+    "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderApiLogger"
+    "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderAuditLogger"
+) do (
+    call :query_key_status _QST %%A
+    if "!_QST!"=="OK" (
+        call :read_dword %%A "Start" _AG_ST
+        if not "!_AG_ST!"=="1" (
+            call :cecho "      [注意]   %%~nxA : Start=!_AG_ST! [期望 1]" "      [Notice]   %%~nxA : Start=!_AG_ST! [Expected 1]"
+        )
+    ) else if "!_QST!"=="DENIED" (
+        call :cecho "      [受限]   %%~nxA : 拒绝访问，未能校验恢复状态" "      [Denied]   %%~nxA : Access denied during restore check"
+    )
+)
+call :read_dword "%SCPOL%\Notifications" "DisableNotifications" N_VAL
+call :read_dword "%SCPOL%\Notifications" "DisableEnhancedNotifications" NE_VAL
+if "!N_VAL!:!NE_VAL!"=="UNSET:UNSET" (
+    call :cecho "      [已恢复] 安全中心通知策略已清除 [允许弹窗]" "      [Restored] Security Center notification policies cleared [allowed]"
 ) else (
-    call :cecho "      [当前值] 安全中心通知 DisableNotifications=!N_VAL!, Enhanced=!NE_VAL!" "      [Value]    Security Center notifications DisableNotifications=!N_VAL!, Enhanced=!NE_VAL!"
+    call :cecho "      [注意]   安全中心通知策略仍有残留 DisableNotifications=!N_VAL!, Enhanced=!NE_VAL!" "      [Notice]   Security Center notification policies remain: DisableNotifications=!N_VAL!, Enhanced=!NE_VAL!"
 )
 if !RESTORE_FAIL! gtr 0 call :cecho "      [警告]   恢复过程有 !RESTORE_FAIL! 项操作返回失败" "      [Warning]  !RESTORE_FAIL! restore operation(s) returned errors"
 call :probe_tasks_status ENABLE
@@ -768,7 +814,7 @@ exit /b 0
 :check_one_restore_pol
 set "_PDEF=!P%~1!"
 for /f "tokens=1-4 delims=|" %%A in ("!_PDEF!") do (
-    if /i "%%D"=="DEL" if /i not "%%A"=="%SCPOL%\Systray" (
+    if /i "%%D"=="DEL" if /i not "%%A"=="%SCPOL%\Systray" if /i not "%%A"=="%SCPOL%\Notifications" (
         call :read_dword "%%A" "%%B" _R_VAL
         if not "!_R_VAL!"=="UNSET" (
             set /a "LEFT_DEFPOL+=1"
