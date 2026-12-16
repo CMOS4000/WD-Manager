@@ -88,7 +88,7 @@ git clone https://github.com/CMOS4000/WD-Manager.git
 
 ### 3. Reset Windows Defender to Default
 
-Run `WD-Manager.cmd` and enter **`2`** + `Enter`. The script clears all 40 managed policy/local override values (including legacy local notification leftovers, pruning empty keys without deleting other custom or OS-protected keys), removes only the script's IFEO hijacks, resets core service/driver `Start` values along with ETW/notification/tray settings, and re-enables scheduled tasks when `Schedule` is running; enter **`Y`** + `Enter` to reboot.
+On your **normal desktop**, run `WD-Manager.cmd` and enter **`2`** + `Enter`. The script clears all 40 managed policy/local override values (including legacy local notification leftovers, pruning empty keys without deleting other custom or OS-protected keys), removes only the script's IFEO hijacks, resets core service/driver `Start` values along with ETW/notification/tray settings, and re-enables scheduled tasks when `Schedule` is running; enter **`Y`** + `Enter` to reboot.
 
 > [!TIP]
 > When running `[2]` in Safe Mode, Task Scheduler (`Schedule`) is inactive so task re-enablement is skipped with a reminder; run `[2]` once more in Normal Mode to finish re-enabling scheduled tasks.
