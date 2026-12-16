@@ -44,7 +44,7 @@ An open-source, transparent **single-file batch script (`.cmd`)** for Windows 11
 
 ### 1. Verification Probe After `[1]` Disable
 
-> Note: UI and probe screenshots below were captured on `v1.1.3` (showing `[1]` direct sync and full verification in Normal Mode when core services/drivers are already disabled; running `[1]` in Minimal Safe Mode also appends `safeboot` removal status). Since `v1.1.4`, `[2]` is relabeled *Reset Windows Defender to Default*, IFEO uses windowless `systray.exe`, and recovery/mismatch hints are displayed.
+> Note: UI and probe screenshots on this page were captured on `v1.1.4` (showing `[1]` direct sync and full verification in Normal Mode when core services/drivers are already disabled; running `[1]` in Minimal Safe Mode also appends `safeboot` removal status).
 
 <img src="assets/disable-probe.jpg" alt="Disable Result Probe" width="760" />
 
