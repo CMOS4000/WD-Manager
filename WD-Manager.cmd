@@ -1,10 +1,18 @@
 @echo off
 if not defined PROCESSOR_ARCHITEW6432 goto :arch_ok
 if not exist "%SystemRoot%\Sysnative\cmd.exe" goto :arch_ok
-"%SystemRoot%\Sysnative\cmd.exe" /d /s /c ""%~f0" %*"
+set "_WOW_SELF=%~f0"
+set "_WOW_ARG=%~1"
+if defined _WOW_ARG (
+    "%SystemRoot%\Sysnative\cmd.exe" /d /s /c ""%%_WOW_SELF%%" "%%_WOW_ARG%%""
+) else (
+    "%SystemRoot%\Sysnative\cmd.exe" /d /s /c ""%%_WOW_SELF%%""
+)
 exit /b %errorlevel%
 
 :arch_ok
+set "_WOW_SELF="
+set "_WOW_ARG="
 setlocal EnableExtensions
 set "_OLDCP="
 for /f "tokens=2 delims=:" %%C in ('%SystemRoot%\System32\chcp.com 2^>nul ^<nul') do set "_OLDCP=%%C"
@@ -112,7 +120,7 @@ if defined SAFEBOOT_OPTION set "IN_SAFEMODE=1"
 call :refresh_status
 
 echo ============================================================================
-call :cecho "                  Windows Defender 快捷开关工具 v1.1.2" "                  Windows Defender Quick Toggle Tool v1.1.2"
+call :cecho "                  Windows Defender 快捷开关工具 v1.1.3" "                  Windows Defender Quick Toggle Tool v1.1.3"
 if "!IN_SAFEMODE!"=="1" (
     call :cecho "                  [当前环境: 安全模式 !SAFEBOOT_OPTION!]" "                  [Environment: Safe Mode !SAFEBOOT_OPTION!]"
 ) else (
@@ -209,12 +217,23 @@ call :sanitize_var %~1
 exit /b 0
 
 :arm_safemode
+call :has_safeboot_bcd _SB_PRE
+if "!_SB_PRE!"=="ERR" (
+    call :cecho "%~1" "%~2"
+    pause
+    exit /b 1
+)
 set "SB_ARM_OK=1"
 bcdedit.exe /set "{current}" safeboot minimal >nul 2>&1
 if errorlevel 1 set "SB_ARM_OK=0"
 call :has_safeboot_bcd SB_CHK
 if not "!SB_CHK!"=="1" set "SB_ARM_OK=0"
 if "!SB_ARM_OK!"=="0" (
+    if "!_SB_PRE!"=="0" (
+        bcdedit.exe /deletevalue "{current}" safeboot >nul 2>&1
+        call :has_safeboot_bcd _SB_RB
+        if not "!_SB_RB!"=="0" call :cecho "[警告] 回滚 safeboot 失败或无法确认，重启前请运行 [R] 检查 BCD！" "[Warning] Failed to verify safeboot rollback. Run [R] to check BCD before rebooting!"
+    )
     call :cecho "%~1" "%~2"
     pause
     exit /b 1
@@ -236,12 +255,28 @@ exit /b 0
 
 :has_safeboot_bcd
 set "%~1=0"
-bcdedit.exe /enum "{current}" >nul 2>&1
-if errorlevel 1 (
-    set "%~1=ERR"
-    exit /b 0
+set "_SB_RES=0"
+set "_SB_LINES=0"
+for /f "usebackq eol= tokens=1" %%K in (`bcdedit.exe /enum "{current}" 2^>nul ^|^| echo __BCD_ERR__`) do (
+    set "_SB_LINES=1"
+    if /i "%%K"=="__BCD_ERR__" (
+        set "_SB_RES=ERR"
+    ) else if /i "%%K"=="safeboot" (
+        if not "!_SB_RES!"=="ERR" set "_SB_RES=1"
+    )
 )
-bcdedit.exe /enum "{current}" 2>nul | findstr.exe /i /r /c:"^safeboot[ 	]" /c:"^[ 	][ 	]*safeboot[ 	]" >nul && set "%~1=1"
+if "!_SB_LINES!"=="0" set "_SB_RES=ERR"
+set "%~1=!_SB_RES!"
+exit /b 0
+
+:ask_reboot_after_probe
+if "!IN_SAFEMODE!"=="1" if not "%~1"=="0" (
+    call :cecho "[错误] 因 safeboot 未能清除或无法校验，已禁止自动重启！请先运行 [R] 或检查 BCD 权限。" "[Error] Auto-reboot blocked because safeboot could not be cleared or verified. Run [R] or check BCD permissions."
+    pause
+    exit /b 1
+)
+call :ask_line RB "%~2" "%~3"
+if /i "!RB!"=="Y" call :do_reboot
 exit /b 0
 
 :read_svc_runstate
@@ -412,8 +447,7 @@ if "!CAN_DIRECT!"=="1" (
     call :probe_policies_disable
     echo ==========================================================
     echo.
-    call :ask_line RB "请核对以上状态。输入 Y 并按回车立即重启 [直接回车或输入其他返回菜单]: " "Verify status above. Enter Y to reboot now [or Enter to return]: "
-    if /i "!RB!"=="Y" call :do_reboot
+    call :ask_reboot_after_probe "0" "请核对以上状态。输入 Y 并按回车立即重启 [直接回车或输入其他返回菜单]: " "Verify status above. Enter Y to reboot now [or Enter to return]: "
     goto :menu
 )
 
@@ -459,8 +493,7 @@ call :probe_policies_disable
 call :report_safeboot_clear "!SB_LEFT!"
 echo ==========================================================
 echo.
-call :ask_line RB "请核对以上状态。输入 Y 并按回车立即重启 [直接回车或输入其他返回菜单]: " "Verify status above. Enter Y to reboot now [or Enter to return]: "
-if /i "!RB!"=="Y" call :do_reboot
+call :ask_reboot_after_probe "!SB_LEFT!" "请核对以上状态。输入 Y 并按回车立即重启 [直接回车或输入其他返回菜单]: " "Verify status above. Enter Y to reboot now [or Enter to return]: "
 goto :menu
 
 :: ============================================================================
@@ -514,8 +547,7 @@ call :probe_policies_restore
 if "!IN_SAFEMODE!"=="1" call :report_safeboot_clear "!SB_LEFT!"
 echo ==========================================================
 echo.
-call :ask_line RB "请核对以上状态。输入 Y 并按回车立即重启使服务生效 [直接回车或输入其他返回菜单]: " "Verify status above. Enter Y to reboot now for services to take effect [or Enter to return]: "
-if /i "!RB!"=="Y" call :do_reboot
+call :ask_reboot_after_probe "!SB_LEFT!" "请核对以上状态。输入 Y 并按回车立即重启使服务生效 [直接回车或输入其他返回菜单]: " "Verify status above. Enter Y to reboot now for services to take effect [or Enter to return]: "
 goto :menu
 
 :pol_restore_item
