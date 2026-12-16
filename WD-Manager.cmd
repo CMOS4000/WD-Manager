@@ -52,7 +52,7 @@ set "DEFLOC=HKLM\SOFTWARE\Microsoft\Windows Defender"
 set "SCPOL=HKLM\SOFTWARE\Policies\Microsoft\Windows Defender Security Center"
 set "IFEO=HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options"
 
-:: µ¥Ò»¼¯ÖĞÇåµ¥£¨¹Ø±Õ¡¢»Ö¸´¡¢Ì½²âÑÏ¸ñ¶ÔÆë£©
+:: µ¥Ò»¼¯ÖĞÇåµ¥£¨¹Ø±Õ¡¢ÖØÖÃÄ¬ÈÏ¡¢Ì½²âÑÏ¸ñ¶ÔÆë£©
 set "SVC_DISABLE_LIST=WinDefend WdFilter WdBoot WdNisSvc WdNisDrv MDCoreSvc MpDefenderCoreService WdAiNisDrv"
 :: ×¢£ºWin11 Ô­³§Ä¬ÈÏÍ¨³£±£³Ö WdAiNisDrv Îª Start=4£¬»Ö¸´Çåµ¥²»Ç¿ĞĞ½«ÆäÉèÎª 3
 set "SVC_RESTORE_LIST=WinDefend:2 WdFilter:0 WdBoot:0 WdNisSvc:3 WdNisDrv:3 MDCoreSvc:2 MpDefenderCoreService:2"
@@ -96,8 +96,8 @@ set "P28=%DEFPOL%\Windows Defender Exploit Guard\Controlled Folder Access|Enable
 set "P29=%DEFPOL%\UX Configuration|Notification_Suppress|1|DEL"
 set "P30=%DEFPOL%\UX Configuration|SuppressRebootNotification|1|DEL"
 set "P31=%SCPOL%\Systray|HideSystray|1|DEL"
-set "P32=%DEFLOC%|DisableAntiSpyware|1|0"
-set "P33=%DEFLOC%|DisableAntiVirus|1|0"
+set "P32=%DEFLOC%|DisableAntiSpyware|1|DEL"
+set "P33=%DEFLOC%|DisableAntiVirus|1|DEL"
 set "P34=%SCPOL%\Notifications|DisableNotifications|1|DEL"
 set "P35=%SCPOL%\Notifications|DisableEnhancedNotifications|1|DEL"
 set "P36=%DEFPOL%|ServiceKeepAlive|0|DEL"
@@ -120,7 +120,7 @@ if defined SAFEBOOT_OPTION set "IN_SAFEMODE=1"
 call :refresh_status
 
 echo ============================================================================
-call :cecho "                  Windows Defender ¿ì½İ¿ª¹Ø¹¤¾ß v1.1.3" "                  Windows Defender Quick Toggle Tool v1.1.3"
+call :cecho "                  Windows Defender ¿ì½İ¿ª¹Ø¹¤¾ß v1.1.4" "                  Windows Defender Quick Toggle Tool v1.1.4"
 if "!IN_SAFEMODE!"=="1" (
     call :cecho "                  [µ±Ç°»·¾³: °²È«Ä£Ê½ !SAFEBOOT_OPTION!]" "                  [Environment: Safe Mode !SAFEBOOT_OPTION!]"
 ) else (
@@ -141,7 +141,7 @@ echo ---------------------------------------------------------------------------
 call :cecho "  ËµÃ÷£ºSmartScreen ÓëÖÇÄÜÓ¦ÓÃ¿ØÖÆµÈ¿ÉÖ±½ÓÓÚ°²È«ÖĞĞÄÊÖ¶¯¿ª¹Ø£¬±¾½Å±¾²»¸ÉÔ¤¡£" "  Note: SmartScreen & Smart App Control can be toggled manually in Settings."
 echo ----------------------------------------------------------------------------
 call :cecho "  [1] ¹Ø±ÕWD·şÎñ" "  [1] Disable Windows Defender"
-call :cecho "  [2] »Ö¸´WD·şÎñ" "  [2] Restore Windows Defender"
+call :cecho "  [2] ÖØÖÃWDÎªÄ¬ÈÏ×´Ì¬" "  [2] Reset Windows Defender to Default"
 call :cecho "  [A] ½øÈë°²È«Ä£Ê½" "  [A] Enter Safe Mode"
 call :cecho "  [R] ½øÈëÕı³£Æô¶¯" "  [R] Enter Normal Boot"
 if /i "!UI_LANG!"=="EN" (
@@ -257,7 +257,7 @@ exit /b 0
 set "%~1=0"
 set "_SB_RES=0"
 set "_SB_LINES=0"
-for /f "usebackq eol= tokens=1" %%K in (`bcdedit.exe /enum "{current}" 2^>nul ^|^| echo __BCD_ERR__`) do (
+for /f "usebackq eol=# tokens=1" %%K in (`bcdedit.exe /enum "{current}" 2^>nul ^|^| echo __BCD_ERR__`) do (
     set "_SB_LINES=1"
     if /i "%%K"=="__BCD_ERR__" (
         set "_SB_RES=ERR"
@@ -497,13 +497,13 @@ call :ask_reboot_after_probe "!SB_LEFT!" "ÇëºË¶ÔÒÔÉÏ×´Ì¬¡£ÊäÈë Y ²¢°´»Ø³µÁ¢¼´ÖØÆ
 goto :menu
 
 :: ============================================================================
-:: [2] »Ö¸´ WD ·şÎñ£¨Çå³ı½Å±¾¹ÜÀíÏî²¢»Ö¸´·şÎñÓëÈÎÎñÄ¬ÈÏ×´Ì¬£©
+:: [2] ÖØÖÃ WD ÎªÄ¬ÈÏ×´Ì¬£¨Çå³ı½Å±¾¹ÜÀíÏî²¢°´Ä¬ÈÏÄ¿±êÖØÖÃ·şÎñ¡¢ÈÕÖ¾ÓëÈÎÎñ£©
 :: ============================================================================
 :action_restore_wd
 set "BAD_INPUT=0"
 set "RESTORE_FAIL=0"
 echo.
-call :cecho "ÕıÔÚ»Ö¸´ WD ºËĞÄ·şÎñ¡¢Çı¶¯¡¢¼Æ»®ÈÎÎñ¡¢ETW ÈÕÖ¾¡¢ÍĞÅÌÓëÍ¨Öª..." "Restoring WD core services, drivers, scheduled tasks, ETW logs, tray icon, and notifications..."
+call :cecho "ÕıÔÚÖØÖÃ WD ºËĞÄ·şÎñ¡¢Çı¶¯¡¢¼Æ»®ÈÎÎñ¡¢ETW ÈÕÖ¾¡¢ÍĞÅÌÓëÍ¨ÖªÎªÄ¬ÈÏ×´Ì¬..." "Resetting WD core services, drivers, scheduled tasks, ETW logs, tray icon, and notifications to default..."
 
 for /l %%I in (1,1,!POL_COUNT!) do call :pol_restore_item %%I
 for %%N in (DisableNotifications DisableEnhancedNotifications) do (
@@ -513,7 +513,7 @@ for %%N in (DisableNotifications DisableEnhancedNotifications) do (
 call :prune_empty_policy_keys RESTORE_FAIL
 
 for %%E in (%IFEO_LIST%) do (
-    reg.exe query "%IFEO%\%%E" /v Debugger 2>nul | findstr.exe /i /c:"taskkill.exe" >nul
+    reg.exe query "%IFEO%\%%E" /v Debugger 2>nul | findstr.exe /i /c:"systray.exe" /c:"taskkill.exe" >nul
     if !errorlevel! equ 0 (
         call :del_value_if_exists "%IFEO%\%%E" "Debugger" RESTORE_FAIL
         call :prune_key_if_empty "%IFEO%\%%E" RESTORE_FAIL
@@ -541,7 +541,7 @@ if "!IN_SAFEMODE!"=="1" (
 )
 
 echo.
-call :cecho "==================== »Ö¸´²Ù×÷½á¹ûÌ½²â ====================" "==================== Restore Result Probe ===================="
+call :cecho "==================== ÖØÖÃÄ¬ÈÏ²Ù×÷½á¹ûÌ½²â ====================" "==================== Reset-to-Default Probe ===================="
 call :probe_services_restore
 call :probe_policies_restore
 if "!IN_SAFEMODE!"=="1" call :report_safeboot_clear "!SB_LEFT!"
@@ -631,9 +631,11 @@ call :set_etw_logging 0 REG_FAIL
 :: ÈôÈÎÎñ¼Æ»®·şÎñÕıÔÚÔËĞĞ£¬½ûÓÃ Defender ¼Æ»®ÈÎÎñ
 sc.exe query Schedule 2>nul | findstr.exe /r /c:"4  *RUNNING" >nul && call :set_defender_tasks DISABLE TASK_FAIL
 
-:: ½ø³Ì IFEO ÆÁ±ÎÓëºËĞÄ·şÎñ/Çı¶¯½ûÓÃ
+:: ½ø³Ì IFEO ÆÁ±Î£¨ÓÅÏÈÑ¡ÓÃ GUI ÎŞ´°¿Ú´æ¸ù systray.exe£¬±ÜÃâÉÁºÚ¿ò£©ÓëºËĞÄ·şÎñ/Çı¶¯½ûÓÃ
+set "_IFEO_DBG=%SystemRoot%\System32\systray.exe"
+if not exist "!_IFEO_DBG!" set "_IFEO_DBG=%SystemRoot%\System32\taskkill.exe"
 for %%E in (%IFEO_LIST%) do (
-    reg.exe add "%IFEO%\%%E" /v Debugger /t REG_SZ /d "%SystemRoot%\System32\taskkill.exe" /f >nul 2>&1
+    reg.exe add "%IFEO%\%%E" /v Debugger /t REG_SZ /d "!_IFEO_DBG!" /f >nul 2>&1
     if errorlevel 1 set /a "REG_FAIL+=1"
 )
 
@@ -698,6 +700,9 @@ exit /b 0
 :: Ì½²â²¢ÁĞ³ö½á¹û
 :: ============================================================================
 :probe_services_disable
+set "SVC_MIS=0"
+set "SVC_PEND=0"
+set "IFEO_MIS=0"
 call :cecho "  [1] ºËĞÄ·şÎñÓëÇı¶¯Ì½²â£º" "  [1] Core Services & Drivers:"
 for %%S in (%SVC_DISABLE_LIST%) do (
     reg.exe query "HKLM\SYSTEM\CurrentControlSet\Services\%%S" >nul 2>&1
@@ -708,19 +713,22 @@ for %%S in (%SVC_DISABLE_LIST%) do (
             if /i "!_SVC_RUN!"=="STOPPED" (
                 call :cecho "      [ÒÑ¹Ø±Õ] %%S : Start=4 (STOPPED)" "      [Disabled] %%S : Start=4 (STOPPED)"
             ) else (
+                set /a "SVC_PEND+=1"
                 call :cecho "      [´ıÖØÆô] %%S : Start=4 (µ±Ç° !_SVC_RUN!£¬ÖØÆôºóÉúĞ§)" "      [Pending]  %%S : Start=4 (Currently !_SVC_RUN!; reboot required)"
             )
         ) else (
+            set /a "SVC_MIS+=1"
             call :cecho "      [Î´³É¹¦] %%S : Start=!TMP_ST! (!_SVC_RUN!) [ÆÚÍû 4]" "      [Failed]   %%S : Start=!TMP_ST! (!_SVC_RUN!) [Expected 4]"
         )
     )
 )
 call :cecho "  [2] ½ø³Ì IFEO ÆÁ±ÎÌ½²â£º" "  [2] Process IFEO Hijack:"
 for %%E in (%IFEO_LIST%) do (
-    reg.exe query "%IFEO%\%%E" /v Debugger 2>nul | findstr.exe /i /c:"%SystemRoot%\System32\taskkill.exe" >nul
+    reg.exe query "%IFEO%\%%E" /v Debugger 2>nul | findstr.exe /i /c:"systray.exe" /c:"taskkill.exe" >nul
     if !errorlevel! equ 0 (
         call :cecho "      [ÒÑÆÁ±Î] %%E" "      [Blocked]   %%E"
     ) else (
+        set /a "IFEO_MIS+=1"
         call :cecho "      [Î´ÆÁ±Î] %%E" "      [Unblocked] %%E"
     )
 )
@@ -744,6 +752,17 @@ call :verify_disable_policies
 if !REG_FAIL! gtr 0 call :cecho "      [¾¯¸æ]   ×¢²á±íĞ´Èë¹ı³ÌÓĞ !REG_FAIL! Ïî·µ»ØÊ§°Ü£¬Çë¼ì²éÉÏÊöÒì³£Ïî" "      [Warning]  !REG_FAIL! registry write operation(s) returned errors; check details above"
 if !TASK_FAIL! gtr 0 call :cecho "      [¾¯¸æ]   ¼Æ»®ÈÎÎñ½ûÓÃ¹ı³ÌÓĞ !TASK_FAIL! Ïî·µ»ØÊ§°Ü" "      [Warning]  !TASK_FAIL! scheduled task disable operation(s) failed"
 call :probe_tasks_status DISABLE
+if !SVC_MIS! gtr 0 (
+    if "!IN_SAFEMODE!"=="1" (
+        call :cecho "      [ÌáĞÑ]   ²¿·Ö·şÎñ»òÇı¶¯ÈÔÎ´ÉèÎª Start=4£¬Çë¼ì²éÈ¨ÏŞºóÖØÊÔ¡£" "      [Notice]   Some services/drivers could not be set to Start=4; check permissions."
+    ) else (
+        call :cecho "      [ÌáĞÑ]   ²¿·Ö·şÎñ»òÇı¶¯Î´ÍêÈ«½ûÓÃ£¨¿ÉÄÜÊÜÇı¶¯ËøÀ¹½Ø£©£¬Çë½øÈë¡¾°²È«Ä£Ê½¡¿ÖØĞÂÔËĞĞ [1]£¡" "      [Notice]   Some services/drivers failed to disable (driver locks); re-run [1] in Safe Mode!"
+    )
+) else if !IFEO_MIS! gtr 0 (
+    call :cecho "      [ÌáĞÑ]   ²¿·Ö½ø³Ì IFEO Î´³É¹¦Ğ´Èë£¬½¨Òé½øÈë¡¾°²È«Ä£Ê½¡¿ÖØĞÂÔËĞĞ [1]¡£" "      [Notice]   Some IFEO entries failed; re-running [1] in Safe Mode is recommended."
+) else if !SVC_PEND! gtr 0 (
+    call :cecho "      [ÌáĞÑ]   ÈÔÓĞºËĞÄ·şÎñ»òÇı¶¯ÔÚÄÚ´æÖĞÔËĞĞ£¬ÖØÆôºó½«³¹µ×Í£ÓÃ¡£" "      [Notice]   Core services/drivers are still active in memory; reboot to finish stopping them."
+)
 exit /b 0
 
 :verify_disable_policies
@@ -788,7 +807,9 @@ for /f "tokens=1-4 delims=|" %%A in ("!_PDEF!") do (
 exit /b 0
 
 :probe_services_restore
-call :cecho "  [1] ºËĞÄ·şÎñÓëÇı¶¯»Ö¸´Ì½²â£º" "  [1] Core Services & Drivers:"
+set "SVC_MIS=0"
+set "IFEO_MIS=0"
+call :cecho "  [1] ºËĞÄ·şÎñÓëÇı¶¯Ä¬ÈÏÌ¬Ì½²â£º" "  [1] Core Services & Drivers:"
 for %%P in (%SVC_RESTORE_LIST%) do (
     for /f "tokens=1,2 delims=:" %%U in ("%%P") do (
         reg.exe query "HKLM\SYSTEM\CurrentControlSet\Services\%%U" >nul 2>&1
@@ -796,10 +817,12 @@ for %%P in (%SVC_RESTORE_LIST%) do (
             call :read_dword "HKLM\SYSTEM\CurrentControlSet\Services\%%U" "Start" TMP_ST
             call :read_svc_runstate "%%U" _SVC_RUN
             if "!TMP_ST!"=="4" (
+                set /a "SVC_MIS+=1"
                 call :cecho "      [ÈÔÎª½ûÓÃ] %%U : Start=4 (!_SVC_RUN!)" "      [Still Disabled] %%U : Start=4 (!_SVC_RUN!)"
             ) else if "!TMP_ST!"=="%%V" (
-                call :cecho "      [ÒÑ»Ö¸´]   %%U : Start=!TMP_ST! (µ±Ç° !_SVC_RUN!)" "      [Restored]       %%U : Start=!TMP_ST! (Currently !_SVC_RUN!)"
+                call :cecho "      [ÒÑÖØÖÃ]   %%U : Start=!TMP_ST! (µ±Ç° !_SVC_RUN!)" "      [Default]        %%U : Start=!TMP_ST! (Currently !_SVC_RUN!)"
             ) else (
+                set /a "SVC_MIS+=1"
                 call :cecho "      [Òì³£]     %%U : Start=!TMP_ST! (!_SVC_RUN!) [ÆÚÍû %%V]" "      [Mismatch]       %%U : Start=!TMP_ST! (!_SVC_RUN!) [Expected %%V]"
             )
         )
@@ -809,8 +832,9 @@ call :cecho "  [2] ½ø³Ì IFEO ÇåÀíÌ½²â£º" "  [2] Process IFEO Cleanup:"
 for %%E in (%IFEO_LIST%) do (
     reg.exe query "%IFEO%\%%E" /v Debugger >nul 2>&1
     if !errorlevel! equ 0 (
-        reg.exe query "%IFEO%\%%E" /v Debugger 2>nul | findstr.exe /i /c:"taskkill.exe" >nul
+        reg.exe query "%IFEO%\%%E" /v Debugger 2>nul | findstr.exe /i /c:"systray.exe" /c:"taskkill.exe" >nul
         if !errorlevel! equ 0 (
+            set /a "IFEO_MIS+=1"
             call :cecho "      [ÈÔÓĞ½Ù³Ö] %%E" "      [Still Hijacked] %%E"
         ) else (
             call :cecho "      [ÒÑ±£Áô]   %%E [·Ç±¾½Å±¾ Debugger]" "      [Preserved]      %%E [Custom Debugger]"
@@ -822,25 +846,25 @@ for %%E in (%IFEO_LIST%) do (
 exit /b 0
 
 :probe_policies_restore
-call :cecho "  [3] ×é²ßÂÔ¡¢¼Æ»®ÈÎÎñÓëÈÕÖ¾»Ö¸´Ì½²â£º" "  [3] Policies, Scheduled Tasks & Logs:"
+call :cecho "  [3] ×é²ßÂÔ¡¢¼Æ»®ÈÎÎñÓëÈÕÖ¾Ä¬ÈÏÌ¬Ì½²â£º" "  [3] Policies, Scheduled Tasks & Logs:"
 call :verify_restore_policies
 call :read_dword "%DEFLOC%" "DisableAntiSpyware" LOC_AS
 call :read_dword "%DEFLOC%" "DisableAntiVirus" LOC_AV
-if "!LOC_AS!:!LOC_AV!"=="0:0" (
-    call :cecho "      [ÒÑ»Ö¸´] DisableAntiSpyware=0, DisableAntiVirus=0" "      [Restored] DisableAntiSpyware=0, DisableAntiVirus=0"
+if "!LOC_AS!:!LOC_AV!"=="UNSET:UNSET" (
+    call :cecho "      [ÒÑÖØÖÃ] ±¾µØ DisableAntiSpyware / DisableAntiVirus ÒÑÇå³ı" "      [Default]  Local DisableAntiSpyware / DisableAntiVirus cleared"
 ) else (
-    call :cecho "      [µ±Ç°Öµ] DisableAntiSpyware=!LOC_AS!, DisableAntiVirus=!LOC_AV!" "      [Value]    DisableAntiSpyware=!LOC_AS!, DisableAntiVirus=!LOC_AV!"
+    call :cecho "      [×¢Òâ]   ±¾µØ DisableAntiSpyware=!LOC_AS!, DisableAntiVirus=!LOC_AV! [ÆÚÍûÇå³ı]" "      [Notice]   Local DisableAntiSpyware=!LOC_AS!, DisableAntiVirus=!LOC_AV! [Expected cleared]"
 )
 call :read_dword "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/Operational" "Enabled" E_OP
 call :read_dword "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/WHC" "Enabled" E_WHC
 if "!E_OP!:!E_WHC!"=="1:1" (
-    call :cecho "      [ÒÑ»Ö¸´] Defender Operational Óë WHC ÊÂ¼şÈÕÖ¾ÒÑ¿ªÆô" "      [Restored] Defender Operational & WHC event logs enabled"
+    call :cecho "      [ÒÑÖØÖÃ] Defender Operational Óë WHC ÊÂ¼şÈÕÖ¾ÒÑ¿ªÆô" "      [Default]  Defender Operational & WHC event logs enabled"
 ) else (
     call :cecho "      [µ±Ç°Öµ] Defender ÈÕÖ¾ Operational=!E_OP!, WHC=!E_WHC!" "      [Value]    Defender logs Operational=!E_OP!, WHC=!E_WHC!"
 )
 call :read_dword "%SCPOL%\Systray" "HideSystray" HS_VAL
 if "!HS_VAL!"=="UNSET" (
-    call :cecho "      [ÒÑ»Ö¸´] ÈÎÎñÀ¸°²È«ÖĞĞÄÍĞÅÌÍ¼±êÒÑ»Ö¸´ÏÔÊ¾" "      [Restored] Security Center tray icon restored"
+    call :cecho "      [ÒÑÖØÖÃ] ÈÎÎñÀ¸°²È«ÖĞĞÄÍĞÅÌÍ¼±êÒÑ»Ö¸´Ä¬ÈÏÏÔÊ¾" "      [Default]  Security Center tray icon reset to default"
 ) else (
     call :cecho "      [×¢Òâ]   Systray HideSystray=!HS_VAL!" "      [Notice]   Systray HideSystray=!HS_VAL!"
 )
@@ -855,18 +879,25 @@ for %%A in (
             call :cecho "      [×¢Òâ]   %%~nxA : Start=!_AG_ST! [ÆÚÍû 1]" "      [Notice]   %%~nxA : Start=!_AG_ST! [Expected 1]"
         )
     ) else if "!_QST!"=="DENIED" (
-        call :cecho "      [ÊÜÏŞ]   %%~nxA : ¾Ü¾ø·ÃÎÊ£¬Î´ÄÜĞ£Ñé»Ö¸´×´Ì¬" "      [Denied]   %%~nxA : Access denied during restore check"
+        call :cecho "      [ÊÜÏŞ]   %%~nxA : ¾Ü¾ø·ÃÎÊ£¬Î´ÄÜĞ£ÑéÄ¬ÈÏÌ¬" "      [Denied]   %%~nxA : Access denied during default check"
     )
 )
 call :read_dword "%SCPOL%\Notifications" "DisableNotifications" N_VAL
 call :read_dword "%SCPOL%\Notifications" "DisableEnhancedNotifications" NE_VAL
 if "!N_VAL!:!NE_VAL!"=="UNSET:UNSET" (
-    call :cecho "      [ÒÑ»Ö¸´] °²È«ÖĞĞÄÍ¨Öª²ßÂÔÒÑÇå³ı [ÔÊĞíµ¯´°]" "      [Restored] Security Center notification policies cleared [allowed]"
+    call :cecho "      [ÒÑÖØÖÃ] °²È«ÖĞĞÄÍ¨Öª²ßÂÔÒÑÇå³ı [ÔÊĞíµ¯´°]" "      [Default]  Security Center notification policies cleared [allowed]"
 ) else (
     call :cecho "      [×¢Òâ]   °²È«ÖĞĞÄÍ¨Öª²ßÂÔÈÔÓĞ²ĞÁô DisableNotifications=!N_VAL!, Enhanced=!NE_VAL!" "      [Notice]   Security Center notification policies remain: DisableNotifications=!N_VAL!, Enhanced=!NE_VAL!"
 )
-if !RESTORE_FAIL! gtr 0 call :cecho "      [¾¯¸æ]   »Ö¸´¹ı³ÌÓĞ !RESTORE_FAIL! Ïî²Ù×÷·µ»ØÊ§°Ü" "      [Warning]  !RESTORE_FAIL! restore operation(s) returned errors"
+if !RESTORE_FAIL! gtr 0 call :cecho "      [¾¯¸æ]   ÖØÖÃ¹ı³ÌÓĞ !RESTORE_FAIL! Ïî²Ù×÷·µ»ØÊ§°Ü" "      [Warning]  !RESTORE_FAIL! reset operation(s) returned errors"
 call :probe_tasks_status ENABLE
+if !SVC_MIS! gtr 0 (
+    call :cecho "      [ÌáĞÑ]   ²¿·ÖºËĞÄ·şÎñ»òÇı¶¯Î´ÄÜÍêÈ«ÖØÖÃ£¬ÈôÊÜÇı¶¯Ëø±£»¤Çë³¢ÊÔ½øÈë¡¾°²È«Ä£Ê½¡¿ÖØĞÂÔËĞĞ [2]¡£" "      [Notice]   Some services/drivers failed to reset; retry [2] in Safe Mode if locked."
+) else if !IFEO_MIS! gtr 0 (
+    call :cecho "      [ÌáĞÑ]   ²¿·Ö IFEO ½Ù³ÖÏîÎ´ÄÜÇå³ı£¬Çë³¢ÊÔ½øÈë¡¾°²È«Ä£Ê½¡¿ÖØĞÂÔËĞĞ [2]¡£" "      [Notice]   Some IFEO hijacks remain; retry [2] in Safe Mode."
+) else if !RESTORE_FAIL! gtr 0 (
+    call :cecho "      [ÌáĞÑ]   ²¿·ÖÅäÖÃÎ´ÍêÈ«Ğ´Èë£¨ÈçÊÜ´Û¸Ä·À»¤À¹½Ø£©£¬ÖØÆô»ò½øÈë¡¾°²È«Ä£Ê½¡¿ºó¿ÉÔÙÔËĞĞÒ»´Î [2]¡£" "      [Notice]   Some reset operations failed (possibly Tamper Protection); re-run [2] after reboot or in Safe Mode."
+)
 exit /b 0
 
 :verify_restore_policies
@@ -877,7 +908,7 @@ if "!LEFT_DEFPOL!"=="0" (
     if errorlevel 1 (
         call :cecho "      [ÒÑÇå¿Õ] Policies\Windows Defender ²ßÂÔÒÑÈ«²¿Çå³ı" "      [Cleared]  Policies\Windows Defender policies removed"
     ) else (
-        call :cecho "      [ÒÑ»Ö¸´] ½Å±¾¹ÜÀíµÄ²ßÂÔ¼üÖµÒÑÈ«²¿Çå³ı£¨Î´É¾ÆäËûÒÑÓĞ»òÊÜ±£»¤×Ó¼ü£©" "      [Restored] Managed policy values cleared (other existing or protected keys untouched)"
+        call :cecho "      [ÒÑÖØÖÃ] ½Å±¾¹ÜÀíµÄ²ßÂÔ¼üÖµÒÑÈ«²¿Çå³ı£¨Î´É¾ÆäËûÒÑÓĞ»òÊÜ±£»¤×Ó¼ü£©" "      [Default]  Managed policy values cleared (other existing or protected keys untouched)"
     )
 ) else (
     call :cecho "      [×¢Òâ]   ÈÔÓĞ !LEFT_DEFPOL! Ïî½Å±¾Ğ´ÈëµÄ²ßÂÔ¼üÖµÎ´Çå³ı" "      [Notice]   !LEFT_DEFPOL! script policy value(s) still remain"
@@ -887,7 +918,7 @@ exit /b 0
 :check_one_restore_pol
 set "_PDEF=!P%~1!"
 for /f "tokens=1-4 delims=|" %%A in ("!_PDEF!") do (
-    if /i "%%D"=="DEL" if /i not "%%A"=="%SCPOL%\Systray" if /i not "%%A"=="%SCPOL%\Notifications" (
+    if /i "%%D"=="DEL" if /i not "%%A"=="%SCPOL%\Systray" if /i not "%%A"=="%SCPOL%\Notifications" if /i not "%%A"=="%DEFLOC%" (
         call :read_dword "%%A" "%%B" _R_VAL
         if not "!_R_VAL!"=="UNSET" (
             set /a "LEFT_DEFPOL+=1"
@@ -904,6 +935,8 @@ if %errorlevel% neq 0 (
     call :cecho "      [ÌáÊ¾]   ÈÎÎñ¼Æ»®·şÎñÎ´ÔËĞĞ [Èçµ±Ç°Îª°²È«Ä£Ê½ÊôÕı³£]£¬ÎŞ·¨ÔÚÏß²éÑ¯¼Æ»®ÈÎÎñ×´Ì¬" "      [Notice]   Task Scheduler service is not running [normal in Safe Mode]; skipping online task query"
     if /i "!EXPECT_TASK!"=="DISABLE" (
         call :cecho "      [ÌáĞÑ]   Èô±¾´Î¾­ [A] »òÊÖ¶¯·½Ê½½øÈë°²È«Ä£Ê½£¬»ØÕı³£×ÀÃæºó½¨ÒéÔÙÔËĞĞÒ»´Î [1] ÒÔ½ûÓÃ¼Æ»®ÈÎÎñ" "      [Reminder] If you entered Safe Mode via [A] or manually, run [1] once more in Normal Mode to disable tasks"
+    ) else (
+        call :cecho "      [ÌáĞÑ]   °²È«Ä£Ê½ÏÂÎŞ·¨ÆôÓÃ¼Æ»®ÈÎÎñ£¬»Øµ½Õı³£×ÀÃæºóÇëÔÙÔËĞĞÒ»´Î [2] ÒÔÍ¬²½ÆôÓÃ¼Æ»®ÈÎÎñ" "      [Reminder] Task Scheduler is inactive in Safe Mode; run [2] once more in Normal Mode to re-enable tasks"
     )
     exit /b 0
 )
@@ -920,7 +953,7 @@ if "!TASK_CNT!"=="0" (
     )
 ) else (
     if "!TASK_OK!"=="1" (
-        call :cecho "      [ÒÑ»Ö¸´] !TASK_CNT! ¸ö Defender ¼Æ»®ÈÎÎñ¾ùÒÑÆôÓÃ" "      [Restored] All !TASK_CNT! Defender scheduled tasks enabled"
+        call :cecho "      [ÒÑÖØÖÃ] !TASK_CNT! ¸ö Defender ¼Æ»®ÈÎÎñ¾ùÒÑÆôÓÃ" "      [Default]  All !TASK_CNT! Defender scheduled tasks enabled"
     ) else (
         call :cecho "      [Òì³£]   ²¿·Ö Defender ¼Æ»®ÈÎÎñÈÔÎª½ûÓÃ×´Ì¬" "      [Warning]  Some Defender scheduled tasks are still disabled"
     )
