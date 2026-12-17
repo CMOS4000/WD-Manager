@@ -1,4 +1,5 @@
 @echo off
+setlocal EnableExtensions DisableDelayedExpansion
 if not defined PROCESSOR_ARCHITEW6432 goto :arch_ok
 if not exist "%SystemRoot%\Sysnative\cmd.exe" goto :arch_ok
 set "_WOW_SELF=%~f0"
@@ -13,7 +14,6 @@ exit /b %errorlevel%
 :arch_ok
 set "_WOW_SELF="
 set "_WOW_ARG="
-setlocal EnableExtensions
 set "_OLDCP="
 for /f "tokens=2 delims=:" %%C in ('%SystemRoot%\System32\chcp.com 2^>nul ^<nul') do set "_OLDCP=%%C"
 if defined _OLDCP set "_OLDCP=%_OLDCP: =%"
@@ -34,7 +34,7 @@ if /i "%~1"=="--elevated" (
 )
 echo 正在请求管理员权限...
 set "_SELF=%~f0"
-powershell.exe -NoProfile -Command "try { Start-Process -FilePath $env:_SELF -ArgumentList '--elevated' -Verb RunAs -ErrorAction Stop } catch { exit 1 }"
+powershell.exe -NoProfile -Command "try { Start-Process -FilePath \"$env:SystemRoot\System32\cmd.exe\" -ArgumentList ('/d /s /c \"\"' + $env:_SELF + '\" --elevated\"') -Verb RunAs -ErrorAction Stop } catch { exit 1 }"
 if %errorlevel% neq 0 (
     echo [已取消] 未授予管理员权限，脚本已退出。
     ping.exe -n 3 127.0.0.1 >nul
@@ -120,13 +120,13 @@ if defined SAFEBOOT_OPTION set "IN_SAFEMODE=1"
 call :refresh_status
 
 echo ============================================================================
-call :cecho "                  Windows Defender 快捷开关工具 v1.1.4" "                  Windows Defender Quick Toggle Tool v1.1.4"
+call :cecho "                  Windows Defender 快捷开关工具 v1.1.5" "                  Windows Defender Quick Toggle Tool v1.1.5"
 if "!IN_SAFEMODE!"=="1" (
     call :cecho "                  [当前环境: 安全模式 !SAFEBOOT_OPTION!]" "                  [Environment: Safe Mode !SAFEBOOT_OPTION!]"
 ) else (
     call :cecho "                  [当前环境: 正常启动模式]" "                  [Environment: Normal Boot Mode]"
 )
-call :cecho "                  作者：太极 & CMOS4000" "                  Author: 太极 & CMOS4000"
+call :cecho "                  作者：太极 & CMOS4000" "                  Authors: 太极 & CMOS4000"
 call :cecho "                  脚本遵循MIT协议开源。" "                  Open-sourced under the MIT License."
 echo ============================================================================
 echo.
@@ -138,7 +138,7 @@ call :cecho "    - Defender 日志通道 [Operational/WHC] : !ST_ETW!" "    - Defend
 call :cecho "    - 杀毒关闭弹窗与托盘图标              : !ST_NOTIF!" "    - AV Notifications & System Tray Icon           : !ST_NOTIF!"
 echo.
 echo ----------------------------------------------------------------------------
-call :cecho "  说明：SmartScreen 与智能应用控制等可直接于安全中心手动开关，本脚本不干预。" "  Note: SmartScreen & Smart App Control can be toggled manually in Settings."
+call :cecho "  说明：SmartScreen 与智能应用控制等可直接于安全中心手动开关，本脚本不干预。" "  Note: SmartScreen & Smart App Control can be toggled manually in Windows Security (untouched by this script)."
 echo ----------------------------------------------------------------------------
 call :cecho "  [1] 关闭WD服务" "  [1] Disable Windows Defender"
 call :cecho "  [2] 重置WD为默认状态" "  [2] Reset Windows Defender to Default"
@@ -270,8 +270,8 @@ set "%~1=!_SB_RES!"
 exit /b 0
 
 :ask_reboot_after_probe
-if "!IN_SAFEMODE!"=="1" if not "%~1"=="0" (
-    call :cecho "[错误] 因 safeboot 未能清除或无法校验，已禁止自动重启！请先运行 [R] 或检查 BCD 权限。" "[Error] Auto-reboot blocked because safeboot could not be cleared or verified. Run [R] or check BCD permissions."
+if not "%~1"=="0" (
+    call :cecho "[错误] 因 BCD 中 safeboot 未清除或无法校验，已禁止自动重启！请先运行 [R] 或检查 BCD 权限。" "[Error] Auto-reboot blocked because safeboot is still set or could not be verified. Run [R] or check BCD permissions."
     pause
     exit /b 1
 )
@@ -303,14 +303,29 @@ exit /b 0
 
 :query_key_status
 set "%~1=MISSING"
-reg.exe query "%~2" >nul 2>&1
+reg.exe query "%~2\%~3" >nul 2>&1
 if not errorlevel 1 (
     set "%~1=OK"
     exit /b 0
 )
-reg.exe query "%~2" 2>&1 | findstr.exe /i /c:"Access is denied" /c:"拒绝访问" >nul
+reg.exe query "%~2" 2>nul | findstr.exe /i /e /c:"\%~3" >nul
+if not errorlevel 1 (
+    set "%~1=DENIED"
+    exit /b 0
+)
+reg.exe query "%~2\%~3" 2>&1 | findstr.exe /i /c:"Access is denied" /c:"拒绝访问" >nul
 if not errorlevel 1 set "%~1=DENIED"
 exit /b 0
+
+:is_script_ifeo
+set "_IFE_DBG="
+for /f "tokens=2,*" %%A in ('reg.exe query "%IFEO%\%~1" /v Debugger 2^>nul ^| findstr.exe /i /r /c:"^[ 	]*Debugger[ 	][ 	]*REG_"') do (
+    set "_IFE_DBG=%%B"
+)
+if not defined _IFE_DBG exit /b 1
+if /i "!_IFE_DBG!"=="%SystemRoot%\System32\systray.exe" exit /b 0
+if /i "!_IFE_DBG!"=="%SystemRoot%\System32\taskkill.exe" exit /b 0
+exit /b 1
 
 :reg_add_dword
 reg.exe add "%~1" /v "%~2" /t REG_DWORD /d %~3 /f >nul 2>&1
@@ -365,13 +380,17 @@ schtasks.exe /Query /TN "%~2" >nul 2>&1
 if errorlevel 1 exit /b 0
 set "_TS_IN="
 set "_TS_DIS=0"
+set "_TS_GOT=0"
 for /f "usebackq delims=" %%L in (`schtasks.exe /Query /TN "%~2" /XML 2^>nul`) do (
+    set "_TS_GOT=1"
     set "_TS_L=%%L"
     if "!_TS_L:<Settings>=!" neq "!_TS_L!" set "_TS_IN=1"
     if defined _TS_IN if "!_TS_L:<Enabled>false</Enabled>=!" neq "!_TS_L!" set "_TS_DIS=1"
     if "!_TS_L:</Settings>=!" neq "!_TS_L!" set "_TS_IN="
 )
-if "!_TS_DIS!"=="1" (
+if "!_TS_GOT!"=="0" (
+    set "%~1=UNKNOWN"
+) else if "!_TS_DIS!"=="1" (
     set "%~1=DISABLED"
 ) else (
     set "%~1=ENABLED"
@@ -414,6 +433,8 @@ if "!NOTIF_SUP!:!SC_NOTIF!"=="1:1" (
     call :tstr ST_NOTIF "[已抑制弹窗 / !HS_STR!]" "[Suppressed / !HS_STR!]"
 ) else if "!NOTIF_SUP!"=="1" (
     call :tstr ST_NOTIF "[部分抑制 / !HS_STR!]" "[Partial / !HS_STR!]"
+) else if "!SC_NOTIF!"=="1" (
+    call :tstr ST_NOTIF "[部分抑制 / !HS_STR!]" "[Partial / !HS_STR!]"
 ) else (
     call :tstr ST_NOTIF "[正常允许弹窗 / !HS_STR!]" "[Allowed / !HS_STR!]"
 )
@@ -441,17 +462,19 @@ for %%S in (%SVC_DISABLE_LIST%) do (
 if "!CAN_DIRECT!"=="1" (
     call :cecho "[正常模式] 检测到核心服务与驱动均已禁用且未运行，正在直接同步全部屏蔽项..." "[Normal Mode] Core services and drivers are already disabled and stopped. Syncing all policies..."
     call :apply_disable_all
+    call :has_safeboot_bcd SB_DIR
     echo.
     call :cecho "==================== 关闭操作结果探测 ====================" "==================== Disable Result Probe ===================="
     call :probe_services_disable
     call :probe_policies_disable
+    if not "!SB_DIR!"=="0" call :cecho "  - 安全模式引导项 [safeboot] : [警告] 检测到 BCD 中仍存在 safeboot 或读取失败，请先运行 [R] 处理后再重启" "  - Safe Mode Boot Flag [safeboot] : [Warning] safeboot is active or unreadable in BCD; run [R] before rebooting"
     echo ==========================================================
     echo.
-    call :ask_reboot_after_probe "0" "请核对以上状态。输入 Y 并按回车立即重启 [直接回车或输入其他返回菜单]: " "Verify status above. Enter Y to reboot now [or Enter to return]: "
+    call :ask_reboot_after_probe "!SB_DIR!" "请核对以上状态。输入 Y 并按回车立即重启 [直接回车或输入其他返回菜单]: " "Verify status above. Enter Y to reboot now [or Enter to return]: "
     goto :menu
 )
 
-call :cecho "[提示] 当前处于正常启动模式，WD 核心服务或 WdFilter 驱动正在运行或未彻底禁用。" "[Notice] Running in Normal Mode; WinDefend or WdFilter is active or not fully disabled."
+call :cecho "[提示] 当前处于正常启动模式，WD 核心服务或 WdFilter 驱动正在运行或未彻底禁用。" "[Notice] Running in Normal Mode; core Defender services or drivers are active or not fully disabled."
 call :cecho "       彻底关闭 WD 核心服务与驱动需要在【安全模式】下进行。" "       Disabling core Defender services and drivers requires booting into Safe Mode."
 call :read_dword "%DEFLOC%\Features" "TamperProtection" TP_VAL
 if not "!TP_VAL!"=="UNSET" (
@@ -474,13 +497,14 @@ call :cecho "正在提前禁用 Defender 计划任务（因安全模式不运行任务计划服务）..." 
 call :set_defender_tasks DISABLE TASK_FAIL
 echo.
 call :cecho "[已设置] 下次启动将进入最小安全模式。" "[Configured] Next boot will enter Minimal Safe Mode."
-if !TASK_FAIL! gtr 0 call :cecho "[警告]   部分 Defender 计划任务禁用失败，进入安全模式完成关闭后可再检查。" "[Warning]  Some Defender scheduled tasks failed to disable."
+if !TASK_FAIL! gtr 0 call :cecho "[警告]   部分 Defender 计划任务禁用失败，进入安全模式完成关闭后可再检查。" "[Warning]  Some Defender scheduled tasks failed to disable; re-check after completing disablement in Safe Mode."
 call :cecho "         进入安全模式桌面后，请再次运行本脚本并选择 [1]！" "         Once on the Safe Mode desktop, run this script again and select [1]."
 call :do_reboot
+if errorlevel 1 call :cecho "[提醒] BCD 中 safeboot 仍生效，下次手动重启会进入安全模式；如需取消请先运行 [R]。" "[Reminder] safeboot remains armed in BCD; next manual reboot enters Safe Mode. Run [R] to cancel."
 goto :menu
 
 :disable_in_safemode
-call :cecho "[安全模式] 正在彻底关闭 WD 核心服务、各项防护开关、计划任务与日志..." "[Safe Mode] Disabling WD core services, protection policies, scheduled tasks, and event logs..."
+call :cecho "[安全模式] 正在彻底关闭 WD 核心服务、各项防护开关与日志..." "[Safe Mode] Disabling WD core services, protection policies, and event logs..."
 call :apply_disable_all
 call :ensure_safeboot_windefend
 bcdedit.exe /deletevalue "{current}" safeboot >nul 2>&1
@@ -513,7 +537,7 @@ for %%N in (DisableNotifications DisableEnhancedNotifications) do (
 call :prune_empty_policy_keys RESTORE_FAIL
 
 for %%E in (%IFEO_LIST%) do (
-    reg.exe query "%IFEO%\%%E" /v Debugger 2>nul | findstr.exe /i /c:"systray.exe" /c:"taskkill.exe" >nul
+    call :is_script_ifeo "%%E"
     if !errorlevel! equ 0 (
         call :del_value_if_exists "%IFEO%\%%E" "Debugger" RESTORE_FAIL
         call :prune_key_if_empty "%IFEO%\%%E" RESTORE_FAIL
@@ -534,8 +558,12 @@ call :ensure_safeboot_windefend
 
 sc.exe query Schedule 2>nul | findstr.exe /r /c:"4  *RUNNING" >nul && call :set_defender_tasks ENABLE RESTORE_FAIL
 
+call :has_safeboot_bcd _SB_PRE_R
 set "SB_LEFT=0"
-if "!IN_SAFEMODE!"=="1" (
+set "SB_SHOW=0"
+if "!IN_SAFEMODE!"=="1" set "SB_SHOW=1"
+if not "!_SB_PRE_R!"=="0" set "SB_SHOW=1"
+if "!SB_SHOW!"=="1" (
     bcdedit.exe /deletevalue "{current}" safeboot >nul 2>&1
     call :has_safeboot_bcd SB_LEFT
 )
@@ -544,7 +572,7 @@ echo.
 call :cecho "==================== 重置默认操作结果探测 ====================" "==================== Reset-to-Default Probe ===================="
 call :probe_services_restore
 call :probe_policies_restore
-if "!IN_SAFEMODE!"=="1" call :report_safeboot_clear "!SB_LEFT!"
+if "!SB_SHOW!"=="1" call :report_safeboot_clear "!SB_LEFT!"
 echo ==========================================================
 echo.
 call :ask_reboot_after_probe "!SB_LEFT!" "请核对以上状态。输入 Y 并按回车立即重启使服务生效 [直接回车或输入其他返回菜单]: " "Verify status above. Enter Y to reboot now for services to take effect [or Enter to return]: "
@@ -576,6 +604,7 @@ call :arm_safemode "[错误] bcdedit 设置安全模式失败，已取消重启！" "[Error] bcde
 if errorlevel 1 goto :menu
 call :cecho "已设置最小安全模式，正在重启..." "Minimal Safe Mode configured. Rebooting..."
 call :do_reboot
+if errorlevel 1 call :cecho "[提醒] BCD 中 safeboot 仍生效，下次手动重启会进入安全模式；如需取消请先运行 [R]。" "[Reminder] safeboot remains armed in BCD; next manual reboot enters Safe Mode. Run [R] to cancel."
 goto :menu
 
 :action_normalmode
@@ -657,24 +686,23 @@ exit /b 0
 :set_etw_logging
 set "ETW_VAL=%~1"
 set "ETW_ERR_VAR=%~2"
+set "_ETW_PAR=HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels"
 for %%C in (
-    "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/Operational"
-    "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/WHC"
+    "Microsoft-Windows-Windows Defender/Operational"
+    "Microsoft-Windows-Windows Defender/WHC"
 ) do (
-    call :query_key_status _QST %%C
+    call :query_key_status _QST "!_ETW_PAR!" "%%~C"
     if "!_QST!"=="OK" (
-        call :reg_add_dword %%C "Enabled" "!ETW_VAL!" !ETW_ERR_VAR!
+        call :reg_add_dword "!_ETW_PAR!\%%~C" "Enabled" "!ETW_VAL!" !ETW_ERR_VAR!
     ) else if "!_QST!"=="DENIED" (
         if defined ETW_ERR_VAR set /a "!ETW_ERR_VAR!+=1"
     )
 )
-for %%A in (
-    "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderApiLogger"
-    "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderAuditLogger"
-) do (
-    call :query_key_status _QST %%A
+set "_AG_PAR=HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger"
+for %%A in (DefenderApiLogger DefenderAuditLogger) do (
+    call :query_key_status _QST "!_AG_PAR!" "%%A"
     if "!_QST!"=="OK" (
-        call :reg_add_dword %%A "Start" "!ETW_VAL!" !ETW_ERR_VAR!
+        call :reg_add_dword "!_AG_PAR!\%%A" "Start" "!ETW_VAL!" !ETW_ERR_VAR!
     ) else if "!_QST!"=="DENIED" (
         if defined ETW_ERR_VAR set /a "!ETW_ERR_VAR!+=1"
     )
@@ -724,7 +752,7 @@ for %%S in (%SVC_DISABLE_LIST%) do (
 )
 call :cecho "  [2] 进程 IFEO 屏蔽探测：" "  [2] Process IFEO Hijack:"
 for %%E in (%IFEO_LIST%) do (
-    reg.exe query "%IFEO%\%%E" /v Debugger 2>nul | findstr.exe /i /c:"systray.exe" /c:"taskkill.exe" >nul
+    call :is_script_ifeo "%%E"
     if !errorlevel! equ 0 (
         call :cecho "      [已屏蔽] %%E" "      [Blocked]   %%E"
     ) else (
@@ -746,8 +774,9 @@ call :show_pol "%DEFPOL%\Scan" "DisableHeuristics" "1" "启发式与定时扫描" "Heuri
 call :show_pol "%DEFPOL%\UX Configuration" "Notification_Suppress" "1" "杀毒关闭警告弹窗抑制" "AV Warning Suppression"
 call :show_pol "%SCPOL%\Notifications" "DisableNotifications" "1" "安全中心通知抑制" "Security Center Notification Suppression"
 call :show_pol "%SCPOL%\Systray" "HideSystray" "1" "任务栏安全中心托盘图标隐藏" "Hide Security Center Tray Icon"
-call :show_pol "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/Operational" "Enabled" "0" "Defender Operational 事件日志" "Defender Operational Event Log"
-call :show_pol "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-Windows Defender/WHC" "Enabled" "0" "Defender WHC 事件日志" "Defender WHC Event Log"
+set "_ETW_PAR=HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels"
+call :show_etw_pol "!_ETW_PAR!" "Microsoft-Windows-Windows Defender/Operational" "Defender Operational 事件日志" "Defender Operational Event Log"
+call :show_etw_pol "!_ETW_PAR!" "Microsoft-Windows-Windows Defender/WHC" "Defender WHC 事件日志" "Defender WHC Event Log"
 call :verify_disable_policies
 if !REG_FAIL! gtr 0 call :cecho "      [警告]   注册表写入过程有 !REG_FAIL! 项返回失败，请检查上述异常项" "      [Warning]  !REG_FAIL! registry write operation(s) returned errors; check details above"
 if !TASK_FAIL! gtr 0 call :cecho "      [警告]   计划任务禁用过程有 !TASK_FAIL! 项返回失败" "      [Warning]  !TASK_FAIL! scheduled task disable operation(s) failed"
@@ -769,26 +798,24 @@ exit /b 0
 set "POL_CHK=0"
 set "POL_MIS=0"
 for /l %%I in (1,1,!POL_COUNT!) do call :verify_one_disable_pol %%I
-for %%A in (
-    "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderApiLogger"
-    "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderAuditLogger"
-) do (
-    call :query_key_status _QST %%A
+set "_AG_PAR=HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger"
+for %%A in (DefenderApiLogger DefenderAuditLogger) do (
+    call :query_key_status _QST "!_AG_PAR!" "%%A"
     if "!_QST!"=="OK" (
         set /a "POL_CHK+=1"
-        call :read_dword %%A "Start" _AG_ST
+        call :read_dword "!_AG_PAR!\%%A" "Start" _AG_ST
         if not "!_AG_ST!"=="0" (
             set /a "POL_MIS+=1"
-            call :cecho "      [异常]   %%~nxA : Start=!_AG_ST! [期望 0]" "      [Mismatch] %%~nxA : Start=!_AG_ST! [Expected 0]"
+            call :cecho "      [异常]   %%A : Start=!_AG_ST! [期望 0]" "      [Mismatch] %%A : Start=!_AG_ST! [Expected 0]"
         )
     ) else if "!_QST!"=="DENIED" (
         set /a "POL_CHK+=1"
         set /a "POL_MIS+=1"
-        call :cecho "      [受限]   %%~nxA : 拒绝访问 [权限不足或受驱动锁拦截]" "      [Denied] %%~nxA : Access denied [permissions or driver lock]"
+        call :cecho "      [受限]   %%A : 拒绝访问 [权限不足或受驱动锁拦截]" "      [Denied] %%A : Access denied [permissions or driver lock]"
     )
 )
 if "!POL_MIS!"=="0" (
-    call :cecho "      [已校验] 全部 !POL_CHK! 项策略与 Autologger 注册表值一致（核心服务停用后生效）" "      [Verified] All !POL_CHK! policy and Autologger registry values match target"
+    call :cecho "      [已校验] 全部 !POL_CHK! 项策略与 Autologger 注册表值一致（核心服务停用后生效）" "      [Verified] All !POL_CHK! policy and Autologger registry values match target (effective once core services stop)"
 ) else (
     call :cecho "      [警告]   共有 !POL_MIS! 项策略或 Autologger 配置未达到期望值" "      [Warning]  !POL_MIS! policy or Autologger entry value(s) did not match target"
 )
@@ -832,7 +859,7 @@ call :cecho "  [2] 进程 IFEO 清理探测：" "  [2] Process IFEO Cleanup:"
 for %%E in (%IFEO_LIST%) do (
     reg.exe query "%IFEO%\%%E" /v Debugger >nul 2>&1
     if !errorlevel! equ 0 (
-        reg.exe query "%IFEO%\%%E" /v Debugger 2>nul | findstr.exe /i /c:"systray.exe" /c:"taskkill.exe" >nul
+        call :is_script_ifeo "%%E"
         if !errorlevel! equ 0 (
             set /a "IFEO_MIS+=1"
             call :cecho "      [仍有劫持] %%E" "      [Still Hijacked] %%E"
@@ -868,18 +895,16 @@ if "!HS_VAL!"=="UNSET" (
 ) else (
     call :cecho "      [注意]   Systray HideSystray=!HS_VAL!" "      [Notice]   Systray HideSystray=!HS_VAL!"
 )
-for %%A in (
-    "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderApiLogger"
-    "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DefenderAuditLogger"
-) do (
-    call :query_key_status _QST %%A
+set "_AG_PAR=HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger"
+for %%A in (DefenderApiLogger DefenderAuditLogger) do (
+    call :query_key_status _QST "!_AG_PAR!" "%%A"
     if "!_QST!"=="OK" (
-        call :read_dword %%A "Start" _AG_ST
+        call :read_dword "!_AG_PAR!\%%A" "Start" _AG_ST
         if not "!_AG_ST!"=="1" (
-            call :cecho "      [注意]   %%~nxA : Start=!_AG_ST! [期望 1]" "      [Notice]   %%~nxA : Start=!_AG_ST! [Expected 1]"
+            call :cecho "      [注意]   %%A : Start=!_AG_ST! [期望 1]" "      [Notice]   %%A : Start=!_AG_ST! [Expected 1]"
         )
     ) else if "!_QST!"=="DENIED" (
-        call :cecho "      [受限]   %%~nxA : 拒绝访问，未能校验默认态" "      [Denied]   %%~nxA : Access denied during default check"
+        call :cecho "      [受限]   %%A : 拒绝访问，未能校验默认态" "      [Denied]   %%A : Access denied during default check"
     )
 )
 call :read_dword "%SCPOL%\Notifications" "DisableNotifications" N_VAL
@@ -955,7 +980,7 @@ if "!TASK_CNT!"=="0" (
     if "!TASK_OK!"=="1" (
         call :cecho "      [已重置] !TASK_CNT! 个 Defender 计划任务均已启用" "      [Default]  All !TASK_CNT! Defender scheduled tasks enabled"
     ) else (
-        call :cecho "      [异常]   部分 Defender 计划任务仍为禁用状态" "      [Warning]  Some Defender scheduled tasks are still disabled"
+        call :cecho "      [异常]   部分 Defender 计划任务未能确认启用（仍禁用或查询失败）" "      [Warning]  Some Defender scheduled tasks are still disabled or unverified"
     )
 )
 exit /b 0
@@ -965,10 +990,21 @@ set "_TNAME=!TASK_%~1!"
 call :task_state _TS "!_TNAME!"
 if "!_TS!"=="MISSING" exit /b 0
 set /a "TASK_CNT+=1"
-if "!EXPECT_TASK!"=="DISABLE" (
+if /i "!EXPECT_TASK!"=="DISABLE" (
     if not "!_TS!"=="DISABLED" set "TASK_OK=0"
 ) else (
-    if "!_TS!"=="DISABLED" set "TASK_OK=0"
+    if not "!_TS!"=="ENABLED" set "TASK_OK=0"
+)
+exit /b 0
+
+:show_etw_pol
+call :query_key_status _ETW_ST "%~1" "%~2"
+if "!_ETW_ST!"=="MISSING" (
+    call :cecho "      [未安装] %~3 : 日志通道键不存在 [已跳过]" "      [Absent]   %~4 : Event channel key not found [skipped]"
+) else if "!_ETW_ST!"=="DENIED" (
+    call :cecho "      [受限]   %~3 : 拒绝访问" "      [Denied]   %~4 : Access denied"
+) else (
+    call :show_pol "%~1\%~2" "Enabled" "0" "%~3" "%~4"
 )
 exit /b 0
 

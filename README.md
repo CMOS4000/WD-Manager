@@ -28,12 +28,12 @@
 
 - **彻底关闭杀毒，不干预其他安全特性**：
   - **服务与驱动禁用**：将 `WinDefend`、`WdFilter`、`WdBoot`、`WdNisSvc`、`WdNisDrv`、`MDCoreSvc`、`MpDefenderCoreService`、`WdAiNisDrv` 设为 `Start = 4`；通过 `[1]` 进入最小安全模式期间临时摘除 `SafeBoot\Minimal\WinDefend` 防止引擎抢跑并在完成后自动还原。重置默认时还原前 7 项核心组件，`WdAiNisDrv` 保持原版 Win11 默认 `Start = 4` 不强改。
-  - **无闪窗 IFEO 兜底**：为 `MsMpEng.exe`、`MpDefenderCoreService.exe`、`NisSrv.exe`、`ConfigSecurityPolicy.exe`、`MpCmdRun.exe` 配置 `IFEO` `Debugger`，优先采用无控制台窗口的微软官方 GUI 存根 `%SystemRoot%\System32\systray.exe`（缺失时回退 `taskkill.exe`）；`[2]` 仅清理指向 `systray.exe` / `taskkill.exe` 的劫持并裁剪空键，保留原有自定义调试器。
+  - **无闪窗 IFEO 兜底**：为 `MsMpEng.exe`、`MpDefenderCoreService.exe`、`NisSrv.exe`、`ConfigSecurityPolicy.exe`、`MpCmdRun.exe` 配置 `IFEO` `Debugger`，优先采用无控制台窗口的微软官方 GUI 存根 `%SystemRoot%\System32\systray.exe`（缺失时回退 `taskkill.exe`）；`[2]` 仅当 `Debugger` 精确等于 `%SystemRoot%\System32\systray.exe` 或 `taskkill.exe` 时才移除并裁剪空键，保留用户原有自定义调试器。
   - **策略、任务、日志与通知**：写入 40 项策略/本地配置（实时/行为/IOAV/脚本/启发式与定时扫描、云保护、样本提交、受控文件夹访问、`ServiceKeepAlive`、`AllowFastServiceStartup`、`PUAProtection`、`Signature Updates`，以及官方 `Policies\Windows Defender Security Center` 托盘隐藏 `HideSystray = 1` 与弹窗抑制）；停用 Defender 计划任务（仅 `\Microsoft\Windows\Windows Defender\*`，不涉及 Exploit Guard）、ETW 日志通道（`Operational` / `WHC`）与 Autologger。
-  - **不干预**：内核隔离（VBS / 内存完整性 HVCI / 内核模式硬件强制堆栈保护）、LSA 保护、防火墙（`mpssvc`）、安全中心服务（`wscsvc` / `SecurityHealthService`），以及可在设置中手动开关的 SmartScreen 与智能应用控制。
+  - **不干预**：内核隔离（VBS / 内存完整性 HVCI / 内核模式硬件强制堆栈保护）、LSA 保护、防火墙（`mpssvc`）、安全中心服务（`wscsvc` / `SecurityHealthService`），以及可在 Windows 安全中心手动开关的 SmartScreen 与智能应用控制。
 - **双击即用 & 安全闭环**：
-  - **入口与提权**：自动识别 32 位 WoW64 启动环境并安全跳转原生 64 位 `cmd.exe`（兼容空格、括号及 `&`、`^`、`%VAR%` 路径，避免 `WOW6432Node` 重定向与 `bcdedit.exe` 缺失）；基于 `HKU\S-1-5-19` 判定权限（兼容安全模式）并自动 UAC 提权。
-  - **写入校验与引导防错**：提示篡改防护（Tamper Protection）状态；操作后完整校验 42 项策略/本地值与 Autologger（区分键缺失与拒绝访问）、探测服务 `Start` 与实时运行态并给出异常/未完成引导提示，以语言无关 XML 检查计划任务；配置或清除 `safeboot` 采用单次 `bcdedit` 枚举与退出码校验——写入后校验失败自动回滚 `safeboot`，安全模式下清除失败直接禁止自动重启（其余重启均需输入 `Y` + 回车确认）。
+  - **入口与提权**：顶部显式关闭延迟扩展保护特殊路径；自动识别 32 位 WoW64 环境并安全跳转原生 64 位 `cmd.exe`（兼容空格、括号及 `&`、`^`、`!`、`%VAR%` 路径），基于 `HKU\S-1-5-19` 判定权限并经 `cmd.exe /d /s /c` 自动发起 UAC 提权（兼容含空格、括号及 `&`、`^`、`!` 常见特殊路径）。
+  - **写入校验与引导防错**：提示篡改防护（Tamper Protection）状态并在安全模式下脱离驱动锁写入；操作后校验 40 项策略/本地值与存在的 Autologger（最多 42 项），通过父键枚举以语言无关方式区分 `ETW`/`Autologger` 缺失与拒绝访问；探测服务 `Start` 与实时运行态并给出引导提醒，以语言无关 XML 检查计划任务（查询失败判为未知而非误报已启用）。配置或清除 `safeboot` 采用单次 `bcdedit` 枚举与退出码校验——写入后校验失败自动回滚 `safeboot`，正常/安全模式下只要残留或无法校验 `safeboot` 即禁止自动重启（`[2]` 亦会在正常模式下顺带清除残留 `safeboot`；其余重启均需输入 `Y` + 回车确认）。
 - **低误报、透明且双语可控**：
   - 纯明文 `.cmd` 调用系统原生工具（`reg.exe`、`bcdedit.exe`、`schtasks.exe`、`sc.exe`），零混淆、零驻留进程与注入驱动；正常模式下先引导进安全模式再改核心项，实测基本不会被运行中的 Defender 误报隔离。
   - 默认简体中文（`CP936`），自动保存并在退出时还原终端原代码页；按 `[L]` 即时切换 **中文 / English**。
@@ -44,7 +44,7 @@
 
 ### 1. 执行 `[1]` 关闭后的状态探测
 
-> 注：本页界面与探测截图均录制于 `v1.1.4`（下图为底层服务已停用时，在正常模式下运行 `[1]` 直通同步并校验全套屏蔽项的输出；安全模式下首次执行 `[1]` 时末尾还会附加 `safeboot` 清除状态）。
+> 注：本页界面与探测截图录制于 `v1.1.4`（下图为底层服务已停用时，正常模式下运行 `[1]` 直通同步并校验的输出；安全模式下首次执行 `[1]` 末尾还会附加 `safeboot` 清除状态）。`v1.1.5` 进一步加固了精确 IFEO 匹配、提权路径转义、正常模式残留 `safeboot` 清理与多语言 `Autologger` 检测，主菜单排版与功能一致。
 
 <img src="assets/disable-probe.jpg" alt="关闭操作结果探测" width="760" />
 
@@ -84,11 +84,11 @@ git clone https://github.com/CMOS4000/WD-Manager.git
 
 > [!IMPORTANT]
 > - 进入最小安全模式前请先确认：登录可能需要**账户密码**（而非 PIN 码）；若开启了 **BitLocker**，请先备份恢复密钥。
-> - 禁用流程请务必从正常模式下选择 **`[1]`**（进入最小安全模式），**不要手动选择“带网络的安全模式”**；若通过 `[A]` 或手动方式进入安全模式再禁用，因未提前禁用计划任务，回到正常桌面后建议再运行一次 `[1]` 同步。
+> - 禁用流程请务必从正常模式下选择 **`[1]`**（进入最小安全模式），**不要手动选择“带网络的安全模式”**，也建议不要跳过 `[1]` 仅用 `[A]` 进安全模式（因 `[1]` 会预先禁用计划任务并临时摘除 `SafeBoot\Minimal\WinDefend`；若通过 `[A]` 或手动方式进入安全模式再禁用，回到正常桌面后建议再运行一次 `[1]` 同步）。
 
 ### 3. 重置 Windows Defender 为默认状态
 
-在**正常桌面**运行 `WD-Manager.cmd` 并输入 **`2`** 回车，脚本将清除自身管理的 40 项策略/本地禁用值（含旧版本地通知残留，并自动裁剪空键，不删其他自定义或受系统保护的项）、清理脚本写入的 IFEO 劫持、重置核心服务/驱动启动类型与 ETW/通知/托盘设置，并在 `Schedule` 运行时启用计划任务；核对后输入 **`Y`** 回车重启生效。
+在**正常桌面**运行 `WD-Manager.cmd` 并输入 **`2`** 回车，脚本将清除自身管理的 40 项策略/本地禁用值（并额外兼容清除旧版本地通知残留，仅裁剪 `Policies` 与 IFEO 空键，不删其他自定义或受系统保护的项）、精确移除脚本写入的 IFEO 劫持、重置核心服务/驱动启动类型与 ETW/通知/托盘设置、清理残留 `safeboot`，并在 `Schedule` 运行时启用计划任务；核对后输入 **`Y`** 回车重启生效。
 
 > [!TIP]
 > 在安全模式下运行 `[2]` 时因任务计划服务（`Schedule`）未启动，计划任务启用会被跳过并提示提醒；回到正常桌面后再次运行一次 `[2]` 即可补全启用。
